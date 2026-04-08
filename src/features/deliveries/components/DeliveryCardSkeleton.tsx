@@ -26,13 +26,19 @@ export function DeliveryCardSkeleton() {
 
   return (
     <View style={styles.card}>
-      <View style={styles.header}>
-        <Animated.View style={[styles.skeleton, styles.orderId, { opacity }]} />
-        <Animated.View style={[styles.skeleton, styles.badge, { opacity }]} />
+      {/* Left accent border */}
+      <View style={styles.accentBar} />
+      <View style={styles.content}>
+        <View style={styles.header}>
+          <Animated.View style={[styles.skeleton, styles.orderId, { opacity }]} />
+          <Animated.View style={[styles.skeleton, styles.badge, { opacity }]} />
+        </View>
+        <Animated.View style={[styles.skeleton, styles.name, { opacity }]} />
+        <Animated.View style={[styles.skeleton, styles.phone, { opacity }]} />
+        <Animated.View style={[styles.skeleton, styles.address, { opacity }]} />
+        <Animated.View style={[styles.skeleton, styles.addressShort, { opacity }]} />
+        <Animated.View style={[styles.skeleton, styles.button, { opacity }]} />
       </View>
-      <Animated.View style={[styles.skeleton, styles.name, { opacity }]} />
-      <Animated.View style={[styles.skeleton, styles.address, { opacity }]} />
-      <Animated.View style={[styles.skeleton, styles.addressShort, { opacity }]} />
     </View>
   );
 }
@@ -43,9 +49,20 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.lg,
     borderWidth: 1,
     borderColor: Colors.borderLight,
-    padding: Spacing.lg,
     marginBottom: Spacing.md,
+    flexDirection: 'row',
+    overflow: 'hidden',
     ...Shadows.sm,
+  },
+  accentBar: {
+    width: 4,
+    backgroundColor: Colors.border,
+    borderTopLeftRadius: BorderRadius.lg,
+    borderBottomLeftRadius: BorderRadius.lg,
+  },
+  content: {
+    flex: 1,
+    padding: Spacing.lg,
   },
   header: {
     flexDirection: 'row',
@@ -61,14 +78,19 @@ const styles = StyleSheet.create({
     height: 14,
   },
   badge: {
-    width: 60,
-    height: 22,
+    width: 70,
+    height: 24,
     borderRadius: BorderRadius.full,
   },
   name: {
     width: 160,
     height: 18,
     marginBottom: Spacing.sm,
+  },
+  phone: {
+    width: 110,
+    height: 14,
+    marginBottom: Spacing.md,
   },
   address: {
     width: '90%',
@@ -78,5 +100,11 @@ const styles = StyleSheet.create({
   addressShort: {
     width: '60%',
     height: 14,
+    marginBottom: Spacing.md,
+  },
+  button: {
+    width: '100%',
+    height: 42,
+    borderRadius: BorderRadius.md,
   },
 });

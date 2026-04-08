@@ -12,8 +12,17 @@ export function StatusBadge({ status, size = 'sm' }: StatusBadgeProps) {
   const config = STATUS_CONFIG[status];
 
   return (
-    <View style={[styles.badge, { backgroundColor: config.bg }, size === 'md' && styles.badgeMd]}>
-      <View style={[styles.dot, { backgroundColor: config.color }]} />
+    <View
+      style={[
+        styles.badge,
+        { backgroundColor: config.bg, borderColor: config.color },
+        size === 'md' && styles.badgeMd,
+      ]}
+      accessible
+      accessibilityRole="text"
+      accessibilityLabel={`Status: ${config.label}`}
+    >
+      <View style={[styles.dot, { backgroundColor: config.color }]} importantForAccessibility="no" />
       <Text style={[styles.text, { color: config.color }, size === 'md' && styles.textMd]}>
         {config.label}
       </Text>
@@ -25,23 +34,24 @@ const styles = StyleSheet.create({
   badge: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 3,
-    paddingHorizontal: Spacing.sm,
+    paddingVertical: 4,
+    paddingHorizontal: Spacing.sm + 2,
     borderRadius: BorderRadius.full,
     alignSelf: 'flex-start',
+    borderWidth: 1,
   },
   badgeMd: {
-    paddingVertical: 5,
+    paddingVertical: 6,
     paddingHorizontal: Spacing.md,
   },
   dot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    marginRight: Spacing.xs,
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    marginRight: Spacing.xs + 1,
   },
   text: {
-    fontSize: FontSize.xs,
+    fontSize: FontSize.xs + 1,
     fontWeight: FontWeight.semibold,
   },
   textMd: {

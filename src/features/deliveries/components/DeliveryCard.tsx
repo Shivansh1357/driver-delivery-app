@@ -1,9 +1,17 @@
-import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import { Card } from '../../../components/ui/Card';
+import React, { useRef } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  Animated,
+  Linking,
+  Platform,
+} from 'react-native';
 import { StatusBadge } from './StatusBadge';
-import { type Delivery } from '../../../lib/types/database';
-import { Colors, FontSize, FontWeight, Spacing } from '../../../lib/constants';
+import { Icon } from '../../../components/ui/Icon';
+import { type Delivery, type DeliveryStatus } from '../../../lib/types/database';
+import { Colors, FontSize, FontWeight, Spacing, BorderRadius, Shadows, STATUS_CONFIG } from '../../../lib/constants';
 
 interface DeliveryCardProps {
   delivery: Delivery;
@@ -11,55 +19,154 @@ interface DeliveryCardProps {
   onMarkDelivered?: () => void;
 }
 
+const STATUS_ACCENT_COLOR: Record<DeliveryStatus, string> = {
+  pending: Colors.pending,
+  assigned: Colors.assigned,
+  in_transit: Colors.inTransit,
+  delivered: Colors.delivered,
+  failed: Colors.failed,
+};
+
+function openPhone(phone: string) {
+  Linking.openURL(`tel:${phone.replace(/\s+/g, '')}`);
+}
+
+function openMaps(address: string) {
+  const encoded = encodeURIComponent(address);
+  const url = Platform.select({
+    ios: `maps:0,0?q=${encoded}`,
+    android: `geo:0,0?q=${encoded}`,
+    default: `https://maps.google.com/?q=${encoded}`,
+  });
+  if (url) Linking.openURL(url);
+}
+
 export function DeliveryCard({ delivery, onPress, onMarkDelivered }: DeliveryCardProps) {
   const canMarkDelivered = delivery.status === 'assigned' || delivery.status === 'in_transit';
+  const accentColor = STATUS_ACCENT_COLOR[delivery.status] || Colors.assigned;
+  const scaleAnim = useRef(new Animated.Value(1)).current;
+
+  const handlePressIn = () => {
+    Animated.spring(scaleAnim, {
+      toValue: 0.97,
+      useNativeDriver: true,
+      speed: 50,
+      bounciness: 4,
+    }).start();
+  };
+
+  const handlePressOut = () => {
+    Animated.spring(scaleAnim, {
+      toValue: 1,
+      useNativeDriver: true,
+      speed: 50,
+      bounciness: 4,
+    }).start();
+  };
 
   return (
-    <Card onPress={onPress} style={styles.card}>
-      <View style={styles.header}>
-        <Text style={styles.orderId}>{delivery.order_id}</Text>
-        <StatusBadge status={delivery.status} />
-      </View>
+    <Animated.View style={[styles.cardOuter, { transform: [{ scale: scaleAnim }] }]}>
+      <TouchableOpacity
+        onPress={onPress}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+        activeOpacity={1}
+        disabled={!onPress}
+        accessibilityLabel={`Delivery ${delivery.order_id} for ${delivery.customer_name}, status ${delivery.status.replace('_', ' ')}, ${delivery.address}`}
+      >
+        <View style={styles.card}>
+          {/* Left colored accent bar */}
+          <View style={[styles.accentBar, { backgroundColor: accentColor }]} />
 
-      <View style={styles.customerRow}>
-        <Text style={styles.customerName}>{delivery.customer_name}</Text>
-        {delivery.customer_phone && (
-          <Text style={styles.customerPhone}>{delivery.customer_phone}</Text>
-        )}
-      </View>
+          <View style={styles.content}>
+            <View style={styles.header}>
+              <Text style={styles.orderId} accessibilityRole="text">{delivery.order_id}</Text>
+              <StatusBadge status={delivery.status} />
+            </View>
 
-      <View style={styles.addressRow}>
-        <Text style={styles.addressIcon}>📍</Text>
-        <Text style={styles.address} numberOfLines={2}>
-          {delivery.address}
-        </Text>
-      </View>
+            <View style={styles.customerRow}>
+              <Text style={styles.customerName}>{delivery.customer_name}</Text>
+              {delivery.customer_phone && (
+                <TouchableOpacity
+                  onPress={() => openPhone(delivery.customer_phone!)}
+                  hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Call ${delivery.customer_name} at ${delivery.customer_phone}`}
+                  accessibilityHint="Opens phone dialer"
+                >
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                    <Icon name="phone" size={14} color={Colors.primary} />
+                    <Text style={styles.customerPhone}>{delivery.customer_phone}</Text>
+                  </View>
+                </TouchableOpacity>
+              )}
+            </View>
 
-      {delivery.notes && (
-        <View style={styles.notesRow}>
-          <Text style={styles.notesIcon}>📝</Text>
-          <Text style={styles.notes} numberOfLines={1}>
-            {delivery.notes}
-          </Text>
+            <TouchableOpacity
+              style={styles.addressRow}
+              onPress={() => openMaps(delivery.address)}
+              activeOpacity={0.6}
+              accessibilityRole="button"
+              accessibilityLabel={`Open address in maps: ${delivery.address}`}
+              accessibilityHint="Opens this address in your maps app"
+            >
+              <View style={styles.addressIcon} importantForAccessibility="no"><Icon name="map-pin" size={14} color={Colors.textSecondary} /></View>
+              <Text style={styles.address} numberOfLines={2}>
+                {delivery.address}
+              </Text>
+              <View importantForAccessibility="no"><Icon name="chevron-right" size={18} color={Colors.textTertiary} /></View>
+            </TouchableOpacity>
+
+            {delivery.notes && (
+              <View style={styles.notesRow}>
+                <View style={styles.notesIcon} importantForAccessibility="no"><Icon name="file-text" size={12} color={Colors.textTertiary} /></View>
+                <Text style={styles.notes} numberOfLines={1} accessibilityLabel={`Note: ${delivery.notes}`}>
+                  {delivery.notes}
+                </Text>
+              </View>
+            )}
+
+            {canMarkDelivered && onMarkDelivered && (
+              <TouchableOpacity
+                style={styles.deliverButton}
+                onPress={onMarkDelivered}
+                activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityLabel={`Mark ${delivery.order_id} as delivered`}
+                accessibilityHint="Marks this delivery as completed"
+              >
+                <Icon name="check" size={16} color={Colors.white} strokeWidth={3} />
+                <Text style={styles.deliverButtonText}>Mark Delivered</Text>
+              </TouchableOpacity>
+            )}
+          </View>
         </View>
-      )}
-
-      {canMarkDelivered && onMarkDelivered && (
-        <TouchableOpacity
-          style={styles.deliverButton}
-          onPress={onMarkDelivered}
-          activeOpacity={0.7}
-        >
-          <Text style={styles.deliverButtonText}>✓ Mark Delivered</Text>
-        </TouchableOpacity>
-      )}
-    </Card>
+      </TouchableOpacity>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
+  cardOuter: {
     marginBottom: Spacing.md,
+  },
+  card: {
+    backgroundColor: Colors.surface,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+    flexDirection: 'row',
+    overflow: 'hidden',
+    ...Shadows.md,
+  },
+  accentBar: {
+    width: 4,
+    borderTopLeftRadius: BorderRadius.lg,
+    borderBottomLeftRadius: BorderRadius.lg,
+  },
+  content: {
+    flex: 1,
+    padding: Spacing.lg,
   },
   header: {
     flexDirection: 'row',
@@ -83,18 +190,22 @@ const styles = StyleSheet.create({
     fontSize: FontSize.lg,
     fontWeight: FontWeight.semibold,
     color: Colors.text,
+    flex: 1,
   },
   customerPhone: {
     fontSize: FontSize.sm,
-    color: Colors.textSecondary,
+    color: Colors.primary,
+    fontWeight: FontWeight.medium,
   },
   addressRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     marginBottom: Spacing.xs,
+    backgroundColor: Colors.background,
+    padding: Spacing.sm,
+    borderRadius: BorderRadius.sm,
   },
   addressIcon: {
-    fontSize: 14,
     marginRight: Spacing.xs,
     marginTop: 1,
   },
@@ -104,13 +215,15 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     lineHeight: 20,
   },
+  mapArrow: {
+    marginLeft: Spacing.xs,
+  },
   notesRow: {
     flexDirection: 'row',
     alignItems: 'center',
     marginTop: Spacing.xs,
   },
   notesIcon: {
-    fontSize: 12,
     marginRight: Spacing.xs,
   },
   notes: {
@@ -121,15 +234,24 @@ const styles = StyleSheet.create({
   },
   deliverButton: {
     marginTop: Spacing.md,
-    paddingVertical: Spacing.sm,
+    paddingVertical: Spacing.sm + 2,
     paddingHorizontal: Spacing.md,
-    backgroundColor: Colors.deliveredBg,
-    borderRadius: 8,
+    backgroundColor: Colors.delivered,
+    borderRadius: BorderRadius.md,
     alignItems: 'center',
+    justifyContent: 'center',
+    flexDirection: 'row',
+    gap: Spacing.xs,
+    shadowColor: Colors.delivered,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.3,
+    shadowRadius: 6,
+    elevation: 4,
   },
   deliverButtonText: {
     fontSize: FontSize.sm,
-    fontWeight: FontWeight.semibold,
-    color: Colors.delivered,
+    fontWeight: FontWeight.bold,
+    color: Colors.white,
+    letterSpacing: 0.3,
   },
 });

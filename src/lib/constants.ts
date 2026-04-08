@@ -77,6 +77,35 @@ export const FontWeight = {
   bold: '700' as const,
 };
 
+export const FontFamily = {
+  system: undefined, // Uses RN default (San Francisco on iOS, Roboto on Android)
+  systemStack: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
+  mono: 'Courier',
+} as const;
+
+export const Animation = {
+  fast: 150,
+  normal: 300,
+  slow: 500,
+} as const;
+
+export const Opacity = {
+  disabled: 0.45,
+  pressed: 0.7,
+  overlay: 0.5,
+  subtle: 0.8,
+} as const;
+
+export const IconSize = {
+  xs: 14,
+  sm: 18,
+  md: 22,
+  lg: 28,
+  xl: 36,
+  xxl: 48,
+  illustration: 64,
+} as const;
+
 export const Shadows = {
   sm: {
     shadowColor: '#000',
@@ -98,6 +127,13 @@ export const Shadows = {
     shadowOpacity: 0.1,
     shadowRadius: 8,
     elevation: 5,
+  },
+  xl: {
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.15,
+    shadowRadius: 16,
+    elevation: 8,
   },
 } as const;
 

@@ -1,13 +1,14 @@
-import React from 'react';
+import React, { useCallback, useRef } from 'react';
 import {
   TouchableOpacity,
   Text,
   ActivityIndicator,
   StyleSheet,
+  Animated,
   type ViewStyle,
   type TextStyle,
 } from 'react-native';
-import { Colors, BorderRadius, FontSize, FontWeight, Spacing } from '../../lib/constants';
+import { Colors, BorderRadius, FontSize, FontWeight, Spacing, Animation, Opacity } from '../../lib/constants';
 
 interface ButtonProps {
   title: string;
@@ -17,8 +18,10 @@ interface ButtonProps {
   loading?: boolean;
   disabled?: boolean;
   icon?: React.ReactNode;
+  iconPosition?: 'left' | 'right';
   style?: ViewStyle;
   textStyle?: TextStyle;
+  fullWidth?: boolean;
 }
 
 export function Button({
@@ -29,46 +32,83 @@ export function Button({
   loading = false,
   disabled = false,
   icon,
+  iconPosition = 'left',
   style,
   textStyle,
+  fullWidth,
 }: ButtonProps) {
   const isDisabled = disabled || loading;
+  const scaleAnim = useRef(new Animated.Value(1)).current;
+
+  // Default full-width for lg size unless explicitly overridden
+  const isFullWidth = fullWidth ?? size === 'lg';
+
+  const handlePressIn = useCallback(() => {
+    Animated.timing(scaleAnim, {
+      toValue: 0.97,
+      duration: Animation.fast,
+      useNativeDriver: true,
+    }).start();
+  }, [scaleAnim]);
+
+  const handlePressOut = useCallback(() => {
+    Animated.timing(scaleAnim, {
+      toValue: 1,
+      duration: Animation.fast,
+      useNativeDriver: true,
+    }).start();
+  }, [scaleAnim]);
+
+  const iconElement = icon ? (
+    <>{icon}</>
+  ) : null;
 
   return (
-    <TouchableOpacity
-      onPress={onPress}
-      disabled={isDisabled}
-      activeOpacity={0.7}
-      style={[
-        styles.base,
-        styles[variant],
-        styles[`size_${size}`],
-        isDisabled && styles.disabled,
-        style,
-      ]}
-    >
-      {loading ? (
-        <ActivityIndicator
-          color={variant === 'primary' || variant === 'danger' ? Colors.white : Colors.primary}
-          size="small"
-        />
-      ) : (
-        <>
-          {icon}
-          <Text
-            style={[
-              styles.text,
-              styles[`text_${variant}`],
-              styles[`textSize_${size}`],
-              icon ? { marginLeft: Spacing.sm } : undefined,
-              textStyle,
-            ]}
-          >
-            {title}
-          </Text>
-        </>
-      )}
-    </TouchableOpacity>
+    <Animated.View style={{ transform: [{ scale: scaleAnim }], alignSelf: isFullWidth ? 'stretch' : undefined }}>
+      <TouchableOpacity
+        onPress={onPress}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+        disabled={isDisabled}
+        activeOpacity={Opacity.pressed}
+        accessibilityRole="button"
+        accessibilityLabel={title}
+        accessibilityState={{ disabled: isDisabled, busy: loading }}
+        style={[
+          styles.base,
+          styles[variant],
+          styles[`size_${size}`],
+          variant === 'primary' && styles.primaryRadius,
+          isFullWidth && styles.fullWidth,
+          isDisabled && styles.disabled,
+          style,
+        ]}
+      >
+        {loading ? (
+          <ActivityIndicator
+            color={variant === 'primary' || variant === 'danger' ? Colors.white : Colors.primary}
+            size="small"
+          />
+        ) : (
+          <>
+            {iconPosition === 'left' && iconElement}
+            <Text
+              style={[
+                styles.text,
+                styles[`text_${variant}`],
+                styles[`textSize_${size}`],
+                iconPosition === 'left' && icon ? { marginLeft: Spacing.sm } : undefined,
+                iconPosition === 'right' && icon ? { marginRight: Spacing.sm } : undefined,
+                textStyle,
+              ]}
+            >
+              {title}
+            </Text>
+            {iconPosition === 'right' && iconElement}
+          </>
+        )}
+      </TouchableOpacity>
+    </Animated.View>
   );
 }
 
@@ -78,6 +118,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: BorderRadius.md,
+  },
+  primaryRadius: {
+    borderRadius: BorderRadius.lg,
+  },
+  fullWidth: {
+    width: '100%',
   },
   primary: {
     backgroundColor: Colors.primary,
@@ -112,7 +158,7 @@ const styles = StyleSheet.create({
     minHeight: 52,
   },
   disabled: {
-    opacity: 0.5,
+    opacity: Opacity.disabled,
   },
   text: {
     fontWeight: FontWeight.semibold,

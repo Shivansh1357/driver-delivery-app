@@ -7,19 +7,23 @@ import {
   TouchableOpacity,
   Alert,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '../../../components/ui/Button';
 import { Input } from '../../../components/ui/Input';
-import { Colors, FontSize, FontWeight, Spacing, BorderRadius } from '../../../lib/constants';
+import { Colors, FontSize, FontWeight, Spacing, BorderRadius, Shadows } from '../../../lib/constants';
+import { Icon } from '../../../components/ui/Icon';
 import { useAuthStore } from '../../../stores/authStore';
 import { supabase } from '../../../lib/supabase';
 
 export function PhoneVerificationScreen() {
+  const insets = useSafeAreaInsets();
   const [step, setStep] = useState<'phone' | 'otp'>('phone');
   const [phone, setPhone] = useState('');
   const [otp, setOtp] = useState(['', '', '', '', '', '']);
   const [isLoading, setIsLoading] = useState(false);
   const [resendTimer, setResendTimer] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
 
   const otpRefs = useRef<(TextInput | null)[]>([]);
   const { updateDriver, signOut } = useAuthStore();
@@ -97,73 +101,176 @@ export function PhoneVerificationScreen() {
     setIsLoading(false);
   };
 
+  const formatTimer = (seconds: number) => {
+    const m = Math.floor(seconds / 60);
+    const s = seconds % 60;
+    return `${m}:${s.toString().padStart(2, '0')}`;
+  };
+
   if (step === 'phone') {
     return (
-      <View style={styles.container}>
+      <View
+        style={[
+          styles.container,
+          { paddingTop: insets.top, paddingBottom: insets.bottom },
+        ]}
+      >
+        {/* Progress indicator */}
+        <View style={styles.topBar}>
+          <View style={styles.progressContainer}>
+            <View style={styles.progressDotDone} />
+            <View style={styles.progressLine} />
+            <View style={styles.progressDotActive} />
+          </View>
+          <Text style={styles.progressLabel}>Step 2 of 2</Text>
+        </View>
+
         <View style={styles.content}>
-          <Text style={styles.icon}>📱</Text>
-          <Text style={styles.title}>Verify Your Phone</Text>
+          <View style={styles.iconCard}>
+            <Icon name="smartphone" size={40} color={Colors.primary} />
+          </View>
+          <Text style={styles.title} accessibilityRole="header">
+            Verify Your Phone
+          </Text>
           <Text style={styles.subtitle}>
             We'll send a verification code to confirm your identity
           </Text>
 
-          <Input
-            label="Phone Number"
-            placeholder="+1 (234) 567-8900"
-            value={phone}
-            onChangeText={setPhone}
-            keyboardType="phone-pad"
-            containerStyle={styles.input}
-          />
+          <View style={styles.formArea}>
+            <Input
+              label="Phone Number"
+              placeholder="+1 (234) 567-8900"
+              value={phone}
+              onChangeText={setPhone}
+              keyboardType="phone-pad"
+              containerStyle={styles.input}
+            />
 
-          {error && <Text style={styles.error}>{error}</Text>}
+            {error && (
+              <View style={styles.errorContainer}>
+                <Icon name="alert-triangle" size={14} color={Colors.error} />
+                <Text style={styles.errorText} accessibilityRole="alert">
+                  {error}
+                </Text>
+              </View>
+            )}
 
-          <Button
-            title="Send Verification Code"
-            onPress={handleSendOTP}
-            loading={isLoading}
-            size="lg"
-            style={styles.button}
-          />
+            <Button
+              title="Send Verification Code"
+              onPress={handleSendOTP}
+              loading={isLoading}
+              size="lg"
+              style={styles.button}
+            />
+          </View>
 
-          <TouchableOpacity onPress={handleSkipVerification} style={styles.skipButton}>
-            <Text style={styles.skipText}>Skip for now (demo)</Text>
-          </TouchableOpacity>
+          {/* Bottom actions - less prominent */}
+          <View style={styles.bottomActions}>
+            <TouchableOpacity
+              onPress={handleSkipVerification}
+              style={styles.skipButton}
+              accessibilityRole="button"
+              accessibilityLabel="Skip verification for demo"
+            >
+              <Text style={styles.skipText}>Skip for now (demo)</Text>
+            </TouchableOpacity>
 
-          <TouchableOpacity onPress={signOut} style={styles.signOutButton}>
-            <Text style={styles.signOutText}>Sign Out</Text>
-          </TouchableOpacity>
+            <TouchableOpacity
+              onPress={signOut}
+              style={styles.signOutButton}
+              accessibilityRole="button"
+              accessibilityLabel="Sign out"
+            >
+              <Text style={styles.signOutText}>Sign Out</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       </View>
     );
   }
 
   return (
-    <View style={styles.container}>
+    <View
+      style={[
+        styles.container,
+        { paddingTop: insets.top, paddingBottom: insets.bottom },
+      ]}
+    >
+      {/* Top bar with back button and progress */}
+      <View style={styles.topBar}>
+        <TouchableOpacity
+          onPress={() => {
+            setStep('phone');
+            setOtp(['', '', '', '', '', '']);
+            setError(null);
+          }}
+          style={styles.backButton}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        >
+          <Icon name="arrow-left" size={20} color={Colors.primary} />
+          <Text style={styles.backLabel}>Back</Text>
+        </TouchableOpacity>
+        <View style={styles.progressContainerSmall}>
+          <View style={styles.progressDotDone} />
+          <View style={styles.progressLineDone} />
+          <View style={styles.progressDotActive} />
+        </View>
+      </View>
+
       <View style={styles.content}>
-        <Text style={styles.icon}>🔐</Text>
-        <Text style={styles.title}>Enter Verification Code</Text>
+        <View style={styles.iconCard}>
+          <Icon name="lock" size={40} color={Colors.primary} />
+        </View>
+        <Text style={styles.title} accessibilityRole="header">
+          Enter Verification Code
+        </Text>
         <Text style={styles.subtitle}>
-          We sent a 6-digit code to {phone}
+          We sent a 6-digit code to{'\n'}
+          <Text style={styles.phoneHighlight}>{phone}</Text>
         </Text>
 
-        <View style={styles.otpContainer}>
+        <View
+          style={styles.otpContainer}
+          accessibilityLabel="6-digit verification code"
+        >
           {otp.map((digit, index) => (
             <TextInput
               key={index}
-              ref={(ref) => { otpRefs.current[index] = ref; }}
-              style={[styles.otpInput, digit ? styles.otpInputFilled : undefined]}
+              ref={(ref) => {
+                otpRefs.current[index] = ref;
+              }}
+              style={[
+                styles.otpInput,
+                digit ? styles.otpInputFilled : undefined,
+                focusedIndex === index && styles.otpInputFocused,
+              ]}
               value={digit}
-              onChangeText={(value) => handleOTPChange(value.slice(-1), index)}
-              onKeyPress={({ nativeEvent }) => handleOTPKeyPress(nativeEvent.key, index)}
+              onChangeText={(value) =>
+                handleOTPChange(value.slice(-1), index)
+              }
+              onKeyPress={({ nativeEvent }) =>
+                handleOTPKeyPress(nativeEvent.key, index)
+              }
+              onFocus={() => setFocusedIndex(index)}
+              onBlur={() => setFocusedIndex(null)}
               keyboardType="number-pad"
               maxLength={1}
               selectTextOnFocus
+              accessibilityLabel={`Digit ${index + 1} of 6`}
             />
           ))}
         </View>
 
-        {error && <Text style={styles.error}>{error}</Text>}
+        {error && (
+          <View style={styles.errorContainer}>
+            <Icon name="alert-triangle" size={14} color={Colors.error} />
+            <Text style={styles.errorText} accessibilityRole="alert">
+              {error}
+            </Text>
+          </View>
+        )}
 
         <Button
           title="Verify"
@@ -173,22 +280,25 @@ export function PhoneVerificationScreen() {
           style={styles.button}
         />
 
-        <TouchableOpacity
-          onPress={handleSendOTP}
-          disabled={resendTimer > 0}
-          style={styles.resendButton}
-        >
-          <Text style={[styles.resendText, resendTimer > 0 && styles.resendDisabled]}>
-            {resendTimer > 0 ? `Resend code in ${resendTimer}s` : 'Resend code'}
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          onPress={() => { setStep('phone'); setOtp(['', '', '', '', '', '']); }}
-          style={styles.backButton}
-        >
-          <Text style={styles.backText}>Change phone number</Text>
-        </TouchableOpacity>
+        {/* Resend timer as a countdown badge */}
+        <View style={styles.resendArea}>
+          {resendTimer > 0 ? (
+            <View style={styles.timerBadge}>
+              <Text style={styles.timerBadgeText}>
+                Resend available in {formatTimer(resendTimer)}
+              </Text>
+            </View>
+          ) : (
+            <TouchableOpacity
+              onPress={handleSendOTP}
+              style={styles.resendButton}
+              accessibilityRole="button"
+              accessibilityLabel="Resend code"
+            >
+              <Text style={styles.resendText}>Resend code</Text>
+            </TouchableOpacity>
+          )}
+        </View>
       </View>
     </View>
   );
@@ -199,16 +309,91 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.background,
   },
+
+  // Top bar
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: Spacing.xxl,
+    paddingTop: Spacing.lg,
+    paddingBottom: Spacing.sm,
+  },
+  backButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    position: 'absolute',
+    left: Spacing.xxl,
+    top: Spacing.lg,
+    zIndex: 1,
+  },
+  backArrow: {},
+  backLabel: {
+    fontSize: FontSize.md,
+    color: Colors.primary,
+    fontWeight: FontWeight.medium,
+  },
+
+  // Progress
+  progressContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: Spacing.xs,
+  },
+  progressContainerSmall: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  progressDotDone: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: Colors.delivered,
+  },
+  progressDotActive: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: Colors.primary,
+    borderWidth: 2,
+    borderColor: Colors.primaryBg,
+  },
+  progressLine: {
+    width: 40,
+    height: 2,
+    backgroundColor: Colors.border,
+    marginHorizontal: Spacing.xs,
+  },
+  progressLineDone: {
+    width: 40,
+    height: 2,
+    backgroundColor: Colors.delivered,
+    marginHorizontal: Spacing.xs,
+  },
+  progressLabel: {
+    fontSize: FontSize.xs,
+    color: Colors.textTertiary,
+    fontWeight: FontWeight.medium,
+    marginLeft: Spacing.sm,
+  },
+
   content: {
     flex: 1,
     justifyContent: 'center',
     padding: Spacing.xxl,
     alignItems: 'center',
   },
-  icon: {
-    fontSize: 56,
-    marginBottom: Spacing.lg,
+  iconCard: {
+    width: 88,
+    height: 88,
+    borderRadius: BorderRadius.xl,
+    backgroundColor: Colors.white,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: Spacing.xl,
+    ...Shadows.lg,
   },
+  icon: {},
   title: {
     fontSize: FontSize.xxl,
     fontWeight: FontWeight.bold,
@@ -222,6 +407,13 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.xxxl,
     lineHeight: 22,
   },
+  phoneHighlight: {
+    fontWeight: FontWeight.semibold,
+    color: Colors.text,
+  },
+  formArea: {
+    width: '100%',
+  },
   input: {
     width: '100%',
   },
@@ -229,25 +421,42 @@ const styles = StyleSheet.create({
     width: '100%',
     marginTop: Spacing.lg,
   },
-  error: {
+
+  // Error
+  errorContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.errorBg,
+    padding: Spacing.md,
+    borderRadius: BorderRadius.sm,
+    marginBottom: Spacing.sm,
+    borderLeftWidth: 3,
+    borderLeftColor: Colors.error,
+    width: '100%',
+  },
+  errorIcon: {
+    marginRight: Spacing.sm,
+  },
+  errorText: {
     color: Colors.error,
     fontSize: FontSize.sm,
-    textAlign: 'center',
-    marginBottom: Spacing.sm,
+    flex: 1,
   },
+
+  // OTP
   otpContainer: {
     flexDirection: 'row',
     gap: Spacing.sm,
     marginBottom: Spacing.xl,
   },
   otpInput: {
-    width: 48,
-    height: 56,
+    width: 56,
+    height: 64,
     borderWidth: 1.5,
     borderColor: Colors.border,
     borderRadius: BorderRadius.md,
     textAlign: 'center',
-    fontSize: FontSize.xl,
+    fontSize: FontSize.xxl,
     fontWeight: FontWeight.bold,
     color: Colors.text,
     backgroundColor: Colors.white,
@@ -256,36 +465,56 @@ const styles = StyleSheet.create({
     borderColor: Colors.primary,
     backgroundColor: Colors.primaryBg,
   },
+  otpInputFocused: {
+    borderColor: Colors.primaryDark,
+    borderWidth: 2,
+    ...Shadows.sm,
+  },
+
+  // Resend
+  resendArea: {
+    marginTop: Spacing.xxl,
+    alignItems: 'center',
+  },
+  timerBadge: {
+    backgroundColor: Colors.borderLight,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.sm,
+    borderRadius: BorderRadius.full,
+  },
+  timerBadgeText: {
+    fontSize: FontSize.sm,
+    color: Colors.textTertiary,
+    fontWeight: FontWeight.medium,
+  },
   resendButton: {
-    marginTop: Spacing.xl,
+    paddingVertical: Spacing.sm,
   },
   resendText: {
     fontSize: FontSize.md,
     color: Colors.primary,
-    fontWeight: FontWeight.medium,
+    fontWeight: FontWeight.semibold,
   },
-  resendDisabled: {
-    color: Colors.textTertiary,
-  },
-  backButton: {
-    marginTop: Spacing.lg,
-  },
-  backText: {
-    fontSize: FontSize.sm,
-    color: Colors.textSecondary,
+
+  // Bottom actions
+  bottomActions: {
+    marginTop: 'auto',
+    alignItems: 'center',
+    paddingTop: Spacing.xxl,
   },
   skipButton: {
-    marginTop: Spacing.xl,
+    paddingVertical: Spacing.sm,
   },
   skipText: {
-    fontSize: FontSize.md,
-    color: Colors.textSecondary,
+    fontSize: FontSize.sm,
+    color: Colors.textTertiary,
   },
   signOutButton: {
-    marginTop: Spacing.lg,
+    marginTop: Spacing.md,
+    paddingVertical: Spacing.sm,
   },
   signOutText: {
-    fontSize: FontSize.sm,
-    color: Colors.error,
+    fontSize: FontSize.xs,
+    color: Colors.textTertiary,
   },
 });

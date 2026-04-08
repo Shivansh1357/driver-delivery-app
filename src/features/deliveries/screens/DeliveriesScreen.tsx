@@ -1,4 +1,4 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -6,16 +6,21 @@ import {
   StyleSheet,
   RefreshControl,
   TouchableOpacity,
+  Animated,
+  Easing,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { DeliveryCard } from '../components/DeliveryCard';
 import { DeliveryCardSkeleton } from '../components/DeliveryCardSkeleton';
 import { EmptyState } from '../../../components/ui/EmptyState';
+import { Icon } from '../../../components/ui/Icon';
+import type { IconName } from '../../../components/ui/Icon';
 import { useRealtimeDeliveries } from '../hooks/useRealtimeDeliveries';
 import { useDeliveryStore } from '../../../stores/deliveryStore';
 import { useAuthStore } from '../../../stores/authStore';
-import { Colors, FontSize, FontWeight, Spacing, BorderRadius } from '../../../lib/constants';
+import { Colors, FontSize, FontWeight, Spacing, BorderRadius, Shadows } from '../../../lib/constants';
 import type { DeliveryStatus } from '../../../lib/types/database';
 import * as Haptics from 'expo-haptics';
 
@@ -23,6 +28,36 @@ type MainStackParamList = {
   Deliveries: undefined;
   OptimisedRoute: undefined;
   Profile: undefined;
+};
+
+function getGreeting(): string {
+  const hour = new Date().getHours();
+  if (hour < 12) return 'Good morning';
+  if (hour < 17) return 'Good afternoon';
+  return 'Good evening';
+}
+
+const FILTER_EMPTY_MESSAGES: Record<string, { iconName: IconName; title: string; description: string }> = {
+  all: {
+    iconName: 'mail-open',
+    title: 'No deliveries yet',
+    description: 'New deliveries will appear here once they are assigned to you.',
+  },
+  assigned: {
+    iconName: 'clipboard-list',
+    title: 'No assigned deliveries',
+    description: 'All caught up! No new deliveries waiting to be picked up.',
+  },
+  in_transit: {
+    iconName: 'truck',
+    title: 'Nothing in transit',
+    description: 'No deliveries are currently on the way. Pick up an assigned delivery to get started.',
+  },
+  delivered: {
+    iconName: 'party-popper',
+    title: 'No completed deliveries',
+    description: 'Completed deliveries will show up here as you finish your route.',
+  },
 };
 
 const FILTERS: { key: DeliveryStatus | 'all'; label: string }[] = [
@@ -34,6 +69,7 @@ const FILTERS: { key: DeliveryStatus | 'all'; label: string }[] = [
 
 export function DeliveriesScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<MainStackParamList>>();
+  const insets = useSafeAreaInsets();
   useRealtimeDeliveries();
 
   const {
@@ -46,9 +82,33 @@ export function DeliveriesScreen() {
     pendingCount,
     completedCount,
     totalCount,
+    deliveries: allDeliveries,
   } = useDeliveryStore();
 
   const driver = useAuthStore((s) => s.driver);
+
+  // FAB pulse animation
+  const pulseAnim = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    const pulse = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, {
+          toValue: 1.04,
+          duration: 1200,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulseAnim, {
+          toValue: 1,
+          duration: 1200,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    pulse.start();
+    return () => pulse.stop();
+  }, [pulseAnim]);
 
   const handleMarkDelivered = useCallback(async (deliveryId: string) => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -57,13 +117,36 @@ export function DeliveriesScreen() {
 
   const deliveries = filteredDeliveries();
 
+  // Compute counts for each filter tab
+  const getFilterCount = useCallback((key: DeliveryStatus | 'all'): number => {
+    if (key === 'all') return allDeliveries.length;
+    return allDeliveries.filter((d) => d.status === key).length;
+  }, [allDeliveries]);
+
+  const pending = pendingCount();
+  const completed = completedCount();
+  const total = totalCount();
+  const progressRatio = total > 0 ? completed / total : 0;
+
   const renderHeader = () => (
-    <View style={styles.headerContainer}>
+    <View style={[styles.headerContainer, { paddingTop: Math.max(insets.top, Spacing.lg) }]}>
       <View style={styles.greeting}>
-        <Text style={styles.greetingText}>
-          Hello, {driver?.full_name || 'Driver'} 👋
-        </Text>
-        <TouchableOpacity onPress={() => navigation.navigate('Profile')}>
+        <View>
+          <Text style={styles.greetingLabel}>{getGreeting()}</Text>
+          <Text
+            style={styles.greetingText}
+            accessibilityRole="header"
+          >
+            {driver?.full_name || 'Driver'}
+          </Text>
+        </View>
+        <TouchableOpacity
+          onPress={() => navigation.navigate('Profile')}
+          accessibilityRole="button"
+          accessibilityLabel="View profile"
+          accessibilityHint="Opens your driver profile"
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        >
           <View style={styles.avatar}>
             <Text style={styles.avatarText}>
               {(driver?.full_name || 'D')[0].toUpperCase()}
@@ -73,36 +156,87 @@ export function DeliveriesScreen() {
       </View>
 
       {/* Stats */}
-      <View style={styles.statsRow}>
-        <View style={[styles.statCard, { backgroundColor: Colors.assignedBg }]}>
-          <Text style={[styles.statNumber, { color: Colors.assigned }]}>{pendingCount()}</Text>
+      <View style={styles.statsRow} accessibilityRole="summary">
+        <View
+          style={[styles.statCard, { backgroundColor: Colors.assignedBg }]}
+          accessible
+          accessibilityLabel={`${pending} pending deliveries`}
+        >
+          <Icon name="package" size={18} color={Colors.assigned} />
+          <Text style={[styles.statNumber, { color: Colors.assigned }]}>{pending}</Text>
           <Text style={styles.statLabel}>Pending</Text>
         </View>
-        <View style={[styles.statCard, { backgroundColor: Colors.deliveredBg }]}>
-          <Text style={[styles.statNumber, { color: Colors.delivered }]}>{completedCount()}</Text>
+        <View
+          style={[styles.statCard, { backgroundColor: Colors.deliveredBg }]}
+          accessible
+          accessibilityLabel={`${completed} delivered`}
+        >
+          <Icon name="check-circle" size={18} color={Colors.delivered} />
+          <Text style={[styles.statNumber, { color: Colors.delivered }]}>{completed}</Text>
           <Text style={styles.statLabel}>Delivered</Text>
         </View>
-        <View style={[styles.statCard, { backgroundColor: Colors.primaryBg }]}>
-          <Text style={[styles.statNumber, { color: Colors.primary }]}>{totalCount()}</Text>
+        <View
+          style={[styles.statCard, { backgroundColor: Colors.primaryBg }]}
+          accessible
+          accessibilityLabel={`${total} total deliveries`}
+        >
+          <Icon name="bar-chart" size={18} color={Colors.primary} />
+          <Text style={[styles.statNumber, { color: Colors.primary }]}>{total}</Text>
           <Text style={styles.statLabel}>Total</Text>
         </View>
       </View>
 
-      {/* Filter tabs */}
-      <View style={styles.filterRow}>
-        {FILTERS.map((f) => (
-          <TouchableOpacity
-            key={f.key}
-            style={[styles.filterTab, filter === f.key && styles.filterTabActive]}
-            onPress={() => setFilter(f.key)}
-          >
-            <Text
-              style={[styles.filterText, filter === f.key && styles.filterTextActive]}
-            >
-              {f.label}
+      {/* Progress bar */}
+      {total > 0 && (
+        <View
+          style={styles.progressContainer}
+          accessible
+          accessibilityLabel={`${completed} of ${total} delivered`}
+        >
+          <View style={styles.progressHeader}>
+            <Text style={styles.progressText}>
+              {completed} of {total} delivered
             </Text>
-          </TouchableOpacity>
-        ))}
+            <Text style={styles.progressPercent}>
+              {Math.round(progressRatio * 100)}%
+            </Text>
+          </View>
+          <View style={styles.progressTrack}>
+            <View
+              style={[
+                styles.progressFill,
+                { width: `${Math.round(progressRatio * 100)}%` },
+              ]}
+            />
+          </View>
+        </View>
+      )}
+
+      {/* Filter tabs */}
+      <View style={styles.filterRow} accessibilityRole="tablist">
+        {FILTERS.map((f) => {
+          const count = getFilterCount(f.key);
+          const isActive = filter === f.key;
+          return (
+            <TouchableOpacity
+              key={f.key}
+              style={[styles.filterTab, isActive && styles.filterTabActive]}
+              onPress={() => setFilter(f.key)}
+              accessibilityRole="tab"
+              accessibilityLabel={`Filter by ${f.label}, ${count} items`}
+              accessibilityState={{ selected: isActive }}
+            >
+              <Text style={[styles.filterText, isActive && styles.filterTextActive]}>
+                {f.label}
+              </Text>
+              <View style={[styles.filterCountBadge, isActive && styles.filterCountBadgeActive]}>
+                <Text style={[styles.filterCountText, isActive && styles.filterCountTextActive]}>
+                  {count}
+                </Text>
+              </View>
+            </TouchableOpacity>
+          );
+        })}
       </View>
     </View>
   );
@@ -120,6 +254,10 @@ export function DeliveriesScreen() {
     );
   }
 
+  const fabBottomOffset = Math.max(insets.bottom, Spacing.lg) + Spacing.sm;
+
+  const emptyConfig = FILTER_EMPTY_MESSAGES[filter] || FILTER_EMPTY_MESSAGES.all;
+
   return (
     <View style={styles.container}>
       <FlatList
@@ -136,13 +274,9 @@ export function DeliveriesScreen() {
         )}
         ListEmptyComponent={
           <EmptyState
-            icon="📭"
-            title="No deliveries"
-            description={
-              filter === 'all'
-                ? "You don't have any deliveries yet"
-                : `No ${filter.replace('_', ' ')} deliveries`
-            }
+            illustration={<Icon name={emptyConfig.iconName} size={48} color={Colors.textTertiary} />}
+            title={emptyConfig.title}
+            description={emptyConfig.description}
           />
         }
         refreshControl={
@@ -150,25 +284,34 @@ export function DeliveriesScreen() {
             refreshing={isLoading}
             onRefresh={fetchDeliveries}
             tintColor={Colors.primary}
+            accessibilityLabel="Pull to refresh deliveries"
           />
         }
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[
+          styles.listContent,
+          { paddingBottom: pending > 1 ? fabBottomOffset + 60 : insets.bottom + Spacing.lg },
+        ]}
         showsVerticalScrollIndicator={false}
       />
 
       {/* FAB - Optimise Route */}
-      {pendingCount() > 1 && (
-        <TouchableOpacity
-          style={styles.fab}
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-            navigation.navigate('OptimisedRoute');
-          }}
-          activeOpacity={0.8}
-        >
-          <Text style={styles.fabIcon}>🗺️</Text>
-          <Text style={styles.fabText}>Optimise Route</Text>
-        </TouchableOpacity>
+      {pending > 1 && (
+        <Animated.View style={[styles.fabOuter, { bottom: fabBottomOffset, transform: [{ scale: pulseAnim }] }]}>
+          <TouchableOpacity
+            style={styles.fab}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+              navigation.navigate('OptimisedRoute');
+            }}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel="Optimise delivery route"
+            accessibilityHint="Opens the route optimisation screen"
+          >
+            <Icon name="map" size={18} color={Colors.white} />
+            <Text style={styles.fabText}>Optimise Route</Text>
+          </TouchableOpacity>
+        </Animated.View>
       )}
     </View>
   );
@@ -180,7 +323,6 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background,
   },
   headerContainer: {
-    paddingTop: Spacing.lg,
     paddingBottom: Spacing.md,
   },
   greeting: {
@@ -189,18 +331,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: Spacing.xl,
   },
+  greetingLabel: {
+    fontSize: FontSize.sm,
+    color: Colors.textSecondary,
+    fontWeight: FontWeight.medium,
+    marginBottom: 2,
+  },
   greetingText: {
     fontSize: FontSize.xl,
     fontWeight: FontWeight.bold,
     color: Colors.text,
   },
   avatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: Colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
+    ...Shadows.md,
   },
   avatarText: {
     color: Colors.white,
@@ -210,11 +359,12 @@ const styles = StyleSheet.create({
   statsRow: {
     flexDirection: 'row',
     gap: Spacing.sm,
-    marginBottom: Spacing.xl,
+    marginBottom: Spacing.md,
   },
   statCard: {
     flex: 1,
-    padding: Spacing.md,
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.sm,
     borderRadius: BorderRadius.md,
     alignItems: 'center',
   },
@@ -226,6 +376,43 @@ const styles = StyleSheet.create({
     fontSize: FontSize.xs,
     color: Colors.textSecondary,
     marginTop: 2,
+    fontWeight: FontWeight.medium,
+  },
+  progressContainer: {
+    marginBottom: Spacing.lg,
+    backgroundColor: Colors.surface,
+    borderRadius: BorderRadius.md,
+    padding: Spacing.md,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+  },
+  progressHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: Spacing.sm,
+  },
+  progressText: {
+    fontSize: FontSize.sm,
+    color: Colors.textSecondary,
+    fontWeight: FontWeight.medium,
+  },
+  progressPercent: {
+    fontSize: FontSize.sm,
+    color: Colors.delivered,
+    fontWeight: FontWeight.bold,
+  },
+  progressTrack: {
+    height: 8,
+    backgroundColor: Colors.borderLight,
+    borderRadius: 4,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    backgroundColor: Colors.delivered,
+    borderRadius: 4,
+    minWidth: 4,
   },
   filterRow: {
     flexDirection: 'row',
@@ -233,12 +420,15 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.sm,
   },
   filterTab: {
+    flexDirection: 'row',
+    alignItems: 'center',
     paddingVertical: Spacing.sm,
     paddingHorizontal: Spacing.md,
     borderRadius: BorderRadius.full,
     backgroundColor: Colors.surface,
     borderWidth: 1,
     borderColor: Colors.border,
+    gap: Spacing.xs,
   },
   filterTabActive: {
     backgroundColor: Colors.primary,
@@ -252,19 +442,39 @@ const styles = StyleSheet.create({
   filterTextActive: {
     color: Colors.white,
   },
+  filterCountBadge: {
+    backgroundColor: Colors.borderLight,
+    borderRadius: BorderRadius.full,
+    minWidth: 20,
+    height: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 5,
+  },
+  filterCountBadgeActive: {
+    backgroundColor: 'rgba(255,255,255,0.25)',
+  },
+  filterCountText: {
+    fontSize: FontSize.xs,
+    fontWeight: FontWeight.bold,
+    color: Colors.textSecondary,
+  },
+  filterCountTextActive: {
+    color: Colors.white,
+  },
   list: {
     paddingHorizontal: Spacing.lg,
   },
   listContent: {
     paddingHorizontal: Spacing.lg,
-    paddingBottom: 100,
   },
   cardWrapper: {},
-  fab: {
+  fabOuter: {
     position: 'absolute',
-    bottom: Spacing.xxl,
     right: Spacing.lg,
     left: Spacing.lg,
+  },
+  fab: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -274,12 +484,9 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     shadowColor: Colors.primary,
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
+    shadowOpacity: 0.35,
+    shadowRadius: 10,
     elevation: 8,
-  },
-  fabIcon: {
-    fontSize: 18,
   },
   fabText: {
     color: Colors.white,
