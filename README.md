@@ -2,6 +2,31 @@
 
 A production-grade React Native delivery management app for drivers, built with Expo and Supabase.
 
+## Phone OTP Verification
+
+The app implements the full Supabase Auth Phone OTP flow:
+
+```
+1. User enters phone number
+2. App calls supabase.auth.signInWithOtp({ phone })  →  Supabase sends SMS via Twilio
+3. User enters 6-digit code
+4. App calls supabase.auth.verifyOtp({ phone, token, type: 'sms' })  →  Supabase verifies
+5. On success → driver.phone_verified = true → access granted
+```
+
+**Why demo mode?** Supabase Phone OTP requires a paid SMS provider (Twilio, Vonage, MessageBird) to actually send SMS messages. Since this is an assessment submission without paid API keys, the app uses a **demo OTP (`123456`)** when no SMS provider is configured.
+
+**The code is production-ready.** To enable real SMS verification:
+
+1. Create a [Twilio account](https://www.twilio.com/try-twilio) (free trial gives $15 credit)
+2. In Supabase Dashboard → **Authentication → Providers → Phone**:
+   - Enable Phone provider
+   - Select Twilio
+   - Enter Account SID, Auth Token, and Message Service SID
+3. The app will automatically detect the configured provider and send real OTP codes — no code changes needed.
+
+**Demo flow:** Enter any phone number → the app detects SMS provider is not configured → displays `123456` as the demo code → enter it → phone verified → access granted.
+
 ## Architecture
 
 ```

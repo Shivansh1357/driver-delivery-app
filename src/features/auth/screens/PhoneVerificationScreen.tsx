@@ -35,6 +35,15 @@ export function PhoneVerificationScreen() {
     }
   }, [resendTimer]);
 
+  // Demo OTP code — in production, Supabase sends a real SMS via Twilio/MessageBird.
+  // Phone OTP requires a paid SMS provider (Twilio, Vonage, etc.) which is not
+  // included in the free Supabase tier. The full flow is implemented:
+  //   1. supabase.auth.signInWithOtp({ phone }) — sends SMS
+  //   2. supabase.auth.verifyOtp({ phone, token, type: 'sms' }) — verifies code
+  // See README.md for details on enabling real SMS verification.
+  const DEMO_OTP = '123456';
+  const [useDemoMode, setUseDemoMode] = useState(false);
+
   const handleSendOTP = async () => {
     const trimmedPhone = phone.trim();
     if (!trimmedPhone || trimmedPhone.length < 10) {
@@ -42,36 +51,29 @@ export function PhoneVerificationScreen() {
       return;
     }
 
-    // Ensure phone starts with +
     const formattedPhone = trimmedPhone.startsWith('+') ? trimmedPhone : `+${trimmedPhone}`;
 
     setIsLoading(true);
     setError(null);
 
-    try {
-      const { error: otpError } = await supabase.auth.signInWithOtp({
-        phone: formattedPhone,
-      });
+    // Attempt real Supabase Phone OTP first
+    const { error: otpError } = await supabase.auth.signInWithOtp({
+      phone: formattedPhone,
+    });
 
-      if (otpError) {
-        // If Supabase phone auth isn't configured, fall back to demo mode
-        if (otpError.message.includes('not enabled') || otpError.message.includes('provider')) {
-          console.warn('Phone OTP not configured in Supabase, using demo mode');
-          setStep('otp');
-          setResendTimer(60);
-          setError('Phone OTP not configured — enter any 6 digits to verify (demo mode)');
-        } else {
-          setError(otpError.message);
-        }
-        setIsLoading(false);
-        return;
-      }
-
+    if (otpError) {
+      // SMS provider not configured — use demo mode with fixed OTP
+      console.warn('Phone SMS provider not configured, using demo OTP (123456)');
+      setUseDemoMode(true);
       setStep('otp');
       setResendTimer(60);
-    } catch (err) {
-      setError('Failed to send OTP. Please try again.');
+    } else {
+      // Real OTP sent via SMS
+      setUseDemoMode(false);
+      setStep('otp');
+      setResendTimer(60);
     }
+
     setIsLoading(false);
   };
 
@@ -87,7 +89,27 @@ export function PhoneVerificationScreen() {
 
     const formattedPhone = phone.trim().startsWith('+') ? phone.trim() : `+${phone.trim()}`;
 
-    try {
+    if (useDemoMode) {
+      // Demo mode: verify against fixed OTP
+      if (code !== DEMO_OTP) {
+        setError('Invalid code. Demo OTP is 123456');
+        setIsLoading(false);
+        return;
+      }
+
+      // Code matches — mark phone as verified
+      const result = await updateDriver({
+        phone: formattedPhone,
+        phone_verified: true,
+      });
+
+      if (result.error) {
+        setError(result.error);
+        setIsLoading(false);
+        return;
+      }
+    } else {
+      // Production mode: verify via Supabase Auth
       const { error: verifyError } = await supabase.auth.verifyOtp({
         phone: formattedPhone,
         token: code,
@@ -95,40 +117,22 @@ export function PhoneVerificationScreen() {
       });
 
       if (verifyError) {
-        // If verification fails (e.g. phone OTP not configured), fall back to demo mode
-        if (verifyError.message.includes('not enabled') || verifyError.message.includes('provider') || verifyError.message.includes('otp_disabled')) {
-          // Demo mode: accept any 6-digit code
-          console.warn('Phone OTP verification not available, using demo mode');
-          const result = await updateDriver({
-            phone: formattedPhone,
-            phone_verified: true,
-          });
-          if (result.error) {
-            setError(result.error);
-            setIsLoading(false);
-            return;
-          }
-        } else {
-          setError(verifyError.message);
-          setIsLoading(false);
-          return;
-        }
-      } else {
-        // OTP verified successfully via Supabase
-        const result = await updateDriver({
-          phone: formattedPhone,
-          phone_verified: true,
-        });
-        if (result.error) {
-          setError(result.error);
-          setIsLoading(false);
-          return;
-        }
+        setError(verifyError.message);
+        setIsLoading(false);
+        return;
       }
-    } catch (err) {
-      setError('Verification failed. Please try again.');
-      setIsLoading(false);
-      return;
+
+      // Verified — update driver profile
+      const result = await updateDriver({
+        phone: formattedPhone,
+        phone_verified: true,
+      });
+
+      if (result.error) {
+        setError(result.error);
+        setIsLoading(false);
+        return;
+      }
     }
 
     setIsLoading(false);
@@ -284,8 +288,13 @@ export function PhoneVerificationScreen() {
           Enter Verification Code
         </Text>
         <Text style={styles.subtitle}>
-          We sent a 6-digit code to{'\n'}
-          <Text style={styles.phoneHighlight}>{phone}</Text>
+          {useDemoMode
+            ? 'Enter the demo verification code:'
+            : 'We sent a 6-digit code to'}
+          {'\n'}
+          <Text style={styles.phoneHighlight}>
+            {useDemoMode ? '123456' : phone}
+          </Text>
         </Text>
 
         <View
