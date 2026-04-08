@@ -285,6 +285,7 @@ const styles = StyleSheet.create({
   actionButton: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 6,
     paddingVertical: Spacing.xs,
     paddingHorizontal: Spacing.md,
     backgroundColor: Colors.background,
