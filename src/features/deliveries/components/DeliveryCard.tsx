@@ -4,6 +4,7 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
+  Pressable,
   Animated,
   Linking,
   Platform,
@@ -17,6 +18,7 @@ interface DeliveryCardProps {
   delivery: Delivery;
   onPress?: () => void;
   onMarkDelivered?: () => void;
+  onStartDelivery?: () => void;
 }
 
 const STATUS_ACCENT_COLOR: Record<DeliveryStatus, string> = {
@@ -41,8 +43,9 @@ function openMaps(address: string) {
   if (url) Linking.openURL(url);
 }
 
-export function DeliveryCard({ delivery, onPress, onMarkDelivered }: DeliveryCardProps) {
-  const canMarkDelivered = delivery.status === 'assigned' || delivery.status === 'in_transit';
+export function DeliveryCard({ delivery, onPress, onMarkDelivered, onStartDelivery }: DeliveryCardProps) {
+  const canMarkDelivered = delivery.status === 'in_transit';
+  const canStartDelivery = delivery.status === 'assigned' || delivery.status === 'pending';
   const accentColor = STATUS_ACCENT_COLOR[delivery.status] || Colors.assigned;
   const scaleAnim = useRef(new Animated.Value(1)).current;
 
@@ -66,12 +69,10 @@ export function DeliveryCard({ delivery, onPress, onMarkDelivered }: DeliveryCar
 
   return (
     <Animated.View style={[styles.cardOuter, { transform: [{ scale: scaleAnim }] }]}>
-      <TouchableOpacity
-        onPress={onPress}
+      <Pressable
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
-        activeOpacity={1}
-        disabled={!onPress}
+        onPress={onPress}
         accessibilityLabel={`Delivery ${delivery.order_id} for ${delivery.customer_name}, status ${delivery.status.replace('_', ' ')}, ${delivery.address}`}
       >
         <View style={styles.card}>
@@ -79,6 +80,7 @@ export function DeliveryCard({ delivery, onPress, onMarkDelivered }: DeliveryCar
           <View style={[styles.accentBar, { backgroundColor: accentColor }]} />
 
           <View style={styles.content}>
+            {/* Tappable header area — navigates to detail */}
             <View style={styles.header}>
               <Text style={styles.orderId} accessibilityRole="text">{delivery.order_id}</Text>
               <StatusBadge status={delivery.status} />
@@ -88,7 +90,7 @@ export function DeliveryCard({ delivery, onPress, onMarkDelivered }: DeliveryCar
               <Text style={styles.customerName}>{delivery.customer_name}</Text>
               {delivery.customer_phone && (
                 <TouchableOpacity
-                  onPress={() => openPhone(delivery.customer_phone!)}
+                  onPress={(e) => { e.stopPropagation(); openPhone(delivery.customer_phone!); }}
                   hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                   accessibilityRole="button"
                   accessibilityLabel={`Call ${delivery.customer_name} at ${delivery.customer_phone}`}
@@ -126,22 +128,51 @@ export function DeliveryCard({ delivery, onPress, onMarkDelivered }: DeliveryCar
               </View>
             )}
 
-            {canMarkDelivered && onMarkDelivered && (
-              <TouchableOpacity
-                style={styles.deliverButton}
-                onPress={onMarkDelivered}
-                activeOpacity={0.8}
-                accessibilityRole="button"
-                accessibilityLabel={`Mark ${delivery.order_id} as delivered`}
-                accessibilityHint="Marks this delivery as completed"
-              >
-                <Icon name="check" size={16} color={Colors.white} strokeWidth={3} />
-                <Text style={styles.deliverButtonText}>Mark Delivered</Text>
-              </TouchableOpacity>
-            )}
+            {/* Action buttons row */}
+            <View style={styles.actionRow}>
+              {canStartDelivery && onStartDelivery && (
+                <TouchableOpacity
+                  style={[styles.actionButton, { backgroundColor: Colors.inTransit, shadowColor: Colors.inTransit }]}
+                  onPress={onStartDelivery}
+                  activeOpacity={0.8}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Start delivery for ${delivery.order_id}`}
+                >
+                  <Icon name="truck" size={15} color={Colors.white} />
+                  <Text style={styles.actionButtonText}>Start Delivery</Text>
+                </TouchableOpacity>
+              )}
+
+              {canMarkDelivered && onMarkDelivered && (
+                <TouchableOpacity
+                  style={[styles.actionButton, { backgroundColor: Colors.delivered, shadowColor: Colors.delivered }]}
+                  onPress={onMarkDelivered}
+                  activeOpacity={0.8}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Mark ${delivery.order_id} as delivered`}
+                >
+                  <Icon name="check" size={15} color={Colors.white} strokeWidth={3} />
+                  <Text style={styles.actionButtonText}>Mark Delivered</Text>
+                </TouchableOpacity>
+              )}
+
+              {/* View Details link — always visible */}
+              {onPress && (
+                <TouchableOpacity
+                  style={styles.detailsLink}
+                  onPress={onPress}
+                  activeOpacity={0.6}
+                  accessibilityRole="button"
+                  accessibilityLabel={`View details for ${delivery.order_id}`}
+                >
+                  <Text style={styles.detailsLinkText}>Details</Text>
+                  <Icon name="chevron-right" size={14} color={Colors.primary} />
+                </TouchableOpacity>
+              )}
+            </View>
           </View>
         </View>
-      </TouchableOpacity>
+      </Pressable>
     </Animated.View>
   );
 }
@@ -215,9 +246,6 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     lineHeight: 20,
   },
-  mapArrow: {
-    marginLeft: Spacing.xs,
-  },
   notesRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -232,26 +260,42 @@ const styles = StyleSheet.create({
     color: Colors.textTertiary,
     fontStyle: 'italic',
   },
-  deliverButton: {
+  actionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     marginTop: Spacing.md,
+    gap: Spacing.sm,
+  },
+  actionButton: {
+    flex: 1,
     paddingVertical: Spacing.sm + 2,
     paddingHorizontal: Spacing.md,
-    backgroundColor: Colors.delivered,
     borderRadius: BorderRadius.md,
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
     gap: Spacing.xs,
-    shadowColor: Colors.delivered,
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.3,
     shadowRadius: 6,
     elevation: 4,
   },
-  deliverButtonText: {
+  actionButtonText: {
     fontSize: FontSize.sm,
     fontWeight: FontWeight.bold,
     color: Colors.white,
     letterSpacing: 0.3,
+  },
+  detailsLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.sm,
+    gap: 2,
+  },
+  detailsLinkText: {
+    fontSize: FontSize.sm,
+    fontWeight: FontWeight.semibold,
+    color: Colors.primary,
   },
 });

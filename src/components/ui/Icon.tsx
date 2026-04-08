@@ -26,6 +26,11 @@ import {
   ClipboardList,
   PartyPopper,
   ChevronRight,
+  User,
+  ExternalLink,
+  Edit3,
+  AlertCircle,
+  ClipboardCheck,
   type LucideProps,
 } from 'lucide-react-native';
 
@@ -55,7 +60,12 @@ export type IconName =
   | 'mail-open'
   | 'clipboard-list'
   | 'party-popper'
-  | 'chevron-right';
+  | 'chevron-right'
+  | 'user'
+  | 'external-link'
+  | 'edit-3'
+  | 'alert-circle'
+  | 'clipboard-check';
 
 const ICON_MAP: Record<IconName, React.ComponentType<LucideProps>> = {
   'package': Package,
@@ -84,6 +94,11 @@ const ICON_MAP: Record<IconName, React.ComponentType<LucideProps>> = {
   'clipboard-list': ClipboardList,
   'party-popper': PartyPopper,
   'chevron-right': ChevronRight,
+  'user': User,
+  'external-link': ExternalLink,
+  'edit-3': Edit3,
+  'alert-circle': AlertCircle,
+  'clipboard-check': ClipboardCheck,
 };
 
 interface IconProps {

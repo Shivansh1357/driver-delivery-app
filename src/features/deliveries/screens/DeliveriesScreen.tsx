@@ -26,6 +26,7 @@ import * as Haptics from 'expo-haptics';
 
 type MainStackParamList = {
   Deliveries: undefined;
+  DeliveryDetail: { deliveryId: string };
   OptimisedRoute: undefined;
   Profile: undefined;
 };
@@ -79,6 +80,7 @@ export function DeliveriesScreen() {
     filteredDeliveries,
     fetchDeliveries,
     markAsDelivered,
+    startDelivery,
     pendingCount,
     completedCount,
     totalCount,
@@ -114,6 +116,16 @@ export function DeliveriesScreen() {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     await markAsDelivered(deliveryId);
   }, [markAsDelivered]);
+
+  const handleStartDelivery = useCallback(async (deliveryId: string) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    await startDelivery(deliveryId);
+  }, [startDelivery]);
+
+  const handleCardPress = useCallback((deliveryId: string) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    (navigation as any).navigate('DeliveryDetail', { deliveryId });
+  }, [navigation]);
 
   const deliveries = filteredDeliveries();
 
@@ -268,7 +280,9 @@ export function DeliveriesScreen() {
           <View style={styles.cardWrapper}>
             <DeliveryCard
               delivery={item}
+              onPress={() => handleCardPress(item.id)}
               onMarkDelivered={() => handleMarkDelivered(item.id)}
+              onStartDelivery={() => handleStartDelivery(item.id)}
             />
           </View>
         )}

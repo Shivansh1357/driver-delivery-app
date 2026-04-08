@@ -1,36 +1,61 @@
 import { useEffect, useRef } from 'react';
-import * as Notifications from 'expo-notifications';
-import type { EventSubscription } from 'expo-modules-core';
+import { Platform } from 'react-native';
 import { useAuthStore } from '../../../stores/authStore';
 import { useDeliveryStore } from '../../../stores/deliveryStore';
-import {
-  registerPushToken,
-  configurePushNotifications,
-} from '../services/pushTokenService';
+
+let Notifications: typeof import('expo-notifications') | null = null;
+try {
+  Notifications = require('expo-notifications');
+} catch {
+  // expo-notifications not available (e.g. Expo Go SDK 53+)
+  console.warn('expo-notifications not available — push notifications disabled');
+}
 
 export function useNotifications() {
   const user = useAuthStore((s) => s.user);
   const { fetchDeliveries } = useDeliveryStore();
-  const notificationListener = useRef<EventSubscription | null>(null);
-  const responseListener = useRef<EventSubscription | null>(null);
+  const notificationListener = useRef<any>(null);
+  const responseListener = useRef<any>(null);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || !Notifications) return;
 
-    configurePushNotifications();
-    registerPushToken(user.id);
-
-    // Handle foreground notifications
-    notificationListener.current =
-      Notifications.addNotificationReceivedListener(() => {
-        fetchDeliveries();
+    try {
+      // Configure notification handler
+      Notifications.setNotificationHandler({
+        handleNotification: async () => ({
+          shouldShowAlert: true,
+          shouldPlaySound: true,
+          shouldSetBadge: false,
+          shouldShowBanner: true,
+          shouldShowList: true,
+        }),
       });
 
-    // Handle notification taps
-    responseListener.current =
-      Notifications.addNotificationResponseReceivedListener(() => {
-        fetchDeliveries();
-      });
+      // Register push token
+      (async () => {
+        try {
+          const { registerPushToken } = require('../services/pushTokenService');
+          await registerPushToken(user.id);
+        } catch (e) {
+          console.warn('Failed to register push token:', e);
+        }
+      })();
+
+      // Handle foreground notifications
+      notificationListener.current =
+        Notifications.addNotificationReceivedListener(() => {
+          fetchDeliveries();
+        });
+
+      // Handle notification taps
+      responseListener.current =
+        Notifications.addNotificationResponseReceivedListener(() => {
+          fetchDeliveries();
+        });
+    } catch (e) {
+      console.warn('Notifications setup failed:', e);
+    }
 
     return () => {
       notificationListener.current?.remove();

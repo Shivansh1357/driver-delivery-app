@@ -123,6 +123,7 @@ export function OptimisedRouteScreen() {
   } = useRouteOptimization();
 
   const markAsDelivered = useDeliveryStore((s) => s.markAsDelivered);
+  const startDelivery = useDeliveryStore((s) => s.startDelivery);
   const completedCount = useDeliveryStore((s) => s.completedCount);
   const totalCount = useDeliveryStore((s) => s.totalCount);
   const latitude = useLocationStore((s) => s.latitude);
@@ -135,8 +136,18 @@ export function OptimisedRouteScreen() {
     async (deliveryId: string) => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       await markAsDelivered(deliveryId);
+      // Re-optimize after delivery completion
+      setTimeout(() => optimize(), 500);
     },
-    [markAsDelivered]
+    [markAsDelivered, optimize]
+  );
+
+  const handleStartDelivery = useCallback(
+    async (deliveryId: string) => {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      await startDelivery(deliveryId);
+    },
+    [startDelivery]
   );
 
   const handleStartNavigation = useCallback(() => {
@@ -289,6 +300,7 @@ export function OptimisedRouteScreen() {
                 index={index}
                 eta={etas[index] || 0}
                 onMarkDelivered={() => handleMarkDelivered(item.id)}
+                onStartDelivery={() => handleStartDelivery(item.id)}
                 isFirst={index === 0}
               />
             )}

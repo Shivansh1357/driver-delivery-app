@@ -1,12 +1,14 @@
 import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { DeliveriesScreen } from '../../features/deliveries/screens/DeliveriesScreen';
+import { DeliveryDetailScreen } from '../../features/deliveries/screens/DeliveryDetailScreen';
 import { OptimisedRouteScreen } from '../../features/route/screens/OptimisedRouteScreen';
 import { ProfileScreen } from '../../features/auth/screens/ProfileScreen';
 import { Colors, FontWeight } from '../../lib/constants';
 
 export type MainStackParamList = {
   Deliveries: undefined;
+  DeliveryDetail: { deliveryId: string };
   OptimisedRoute: undefined;
   Profile: undefined;
 };
@@ -28,6 +30,14 @@ export function MainStack() {
         name="Deliveries"
         component={DeliveriesScreen}
         options={{ headerShown: false }}
+      />
+      <Stack.Screen
+        name="DeliveryDetail"
+        component={DeliveryDetailScreen}
+        options={{
+          title: 'Delivery Details',
+          headerBackTitle: 'Back',
+        }}
       />
       <Stack.Screen
         name="OptimisedRoute"

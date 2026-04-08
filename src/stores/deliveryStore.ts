@@ -14,12 +14,16 @@ interface DeliveryState {
   activeCount: () => number;
   completedCount: () => number;
   totalCount: () => number;
+  getDeliveryById: (id: string) => Delivery | undefined;
 
   // Actions
   setFilter: (filter: DeliveryStatus | 'all') => void;
   fetchDeliveries: () => Promise<void>;
   updateDeliveryStatus: (deliveryId: string, status: DeliveryStatus) => Promise<{ error: string | null }>;
   markAsDelivered: (deliveryId: string) => Promise<{ error: string | null }>;
+  startDelivery: (deliveryId: string) => Promise<{ error: string | null }>;
+  reportFailed: (deliveryId: string, reason?: string) => Promise<{ error: string | null }>;
+  updateNotes: (deliveryId: string, notes: string) => Promise<{ error: string | null }>;
   handleRealtimeEvent: (payload: { eventType: string; new: Delivery; old: { id: string } }) => void;
 }
 
@@ -34,6 +38,8 @@ export const useDeliveryStore = create<DeliveryState>((set, get) => ({
     if (filter === 'all') return deliveries;
     return deliveries.filter((d) => d.status === filter);
   },
+
+  getDeliveryById: (id) => get().deliveries.find((d) => d.id === id),
 
   pendingCount: () => get().deliveries.filter((d) => d.status === 'pending' || d.status === 'assigned').length,
   activeCount: () => get().deliveries.filter((d) => d.status === 'in_transit').length,
@@ -92,6 +98,57 @@ export const useDeliveryStore = create<DeliveryState>((set, get) => ({
 
   markAsDelivered: async (deliveryId) => {
     return get().updateDeliveryStatus(deliveryId, 'delivered');
+  },
+
+  startDelivery: async (deliveryId) => {
+    return get().updateDeliveryStatus(deliveryId, 'in_transit');
+  },
+
+  reportFailed: async (deliveryId, reason) => {
+    const { deliveries } = get();
+    const original = deliveries.find((d) => d.id === deliveryId);
+    if (!original) return { error: 'Delivery not found' };
+
+    // Optimistic update
+    set({
+      deliveries: deliveries.map((d) =>
+        d.id === deliveryId ? { ...d, status: 'failed' as DeliveryStatus, notes: reason ? `${d.notes ? d.notes + ' | ' : ''}FAILED: ${reason}` : d.notes } : d
+      ),
+    });
+
+    const updates: any = { status: 'failed' };
+    if (reason) {
+      updates.notes = original.notes ? `${original.notes} | FAILED: ${reason}` : `FAILED: ${reason}`;
+    }
+
+    const { error } = await (supabase.from('deliveries') as any).update(updates).eq('id', deliveryId);
+
+    if (error) {
+      set({ deliveries: deliveries.map((d) => d.id === deliveryId ? original : d) });
+      return { error: error.message };
+    }
+    return { error: null };
+  },
+
+  updateNotes: async (deliveryId, notes) => {
+    const { deliveries } = get();
+    const original = deliveries.find((d) => d.id === deliveryId);
+    if (!original) return { error: 'Delivery not found' };
+
+    // Optimistic update
+    set({
+      deliveries: deliveries.map((d) =>
+        d.id === deliveryId ? { ...d, notes } : d
+      ),
+    });
+
+    const { error } = await (supabase.from('deliveries') as any).update({ notes }).eq('id', deliveryId);
+
+    if (error) {
+      set({ deliveries: deliveries.map((d) => d.id === deliveryId ? original : d) });
+      return { error: error.message };
+    }
+    return { error: null };
   },
 
   handleRealtimeEvent: (payload) => {

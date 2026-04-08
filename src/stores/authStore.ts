@@ -58,15 +58,24 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
-      options: { data: { full_name: fullName } },
+      options: {
+        data: { full_name: fullName },
+        emailRedirectTo: undefined,
+      },
     });
     if (error) {
       set({ isLoading: false });
       return { error: error.message };
     }
+    // If email confirmation is enabled, data.session will be null
+    // but data.user will exist. We handle both cases.
     if (data.session) {
       set({ session: data.session, user: data.user });
       await get().fetchDriver();
+    } else if (data.user && !data.session) {
+      // Email confirmation required — user created but not confirmed
+      set({ isLoading: false });
+      return { error: 'Please check your email to confirm your account, then sign in.' };
     }
     set({ isLoading: false });
     return { error: null };

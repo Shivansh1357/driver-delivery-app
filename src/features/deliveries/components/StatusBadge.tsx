@@ -5,7 +5,7 @@ import { STATUS_CONFIG, FontSize, FontWeight, Spacing, BorderRadius } from '../.
 
 interface StatusBadgeProps {
   status: DeliveryStatus;
-  size?: 'sm' | 'md';
+  size?: 'sm' | 'md' | 'large';
 }
 
 export function StatusBadge({ status, size = 'sm' }: StatusBadgeProps) {
@@ -17,13 +17,14 @@ export function StatusBadge({ status, size = 'sm' }: StatusBadgeProps) {
         styles.badge,
         { backgroundColor: config.bg, borderColor: config.color },
         size === 'md' && styles.badgeMd,
+        size === 'large' && styles.badgeLg,
       ]}
       accessible
       accessibilityRole="text"
       accessibilityLabel={`Status: ${config.label}`}
     >
       <View style={[styles.dot, { backgroundColor: config.color }]} importantForAccessibility="no" />
-      <Text style={[styles.text, { color: config.color }, size === 'md' && styles.textMd]}>
+      <Text style={[styles.text, { color: config.color }, size === 'md' && styles.textMd, size === 'large' && styles.textLg]}>
         {config.label}
       </Text>
     </View>
@@ -44,6 +45,10 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     paddingHorizontal: Spacing.md,
   },
+  badgeLg: {
+    paddingVertical: 8,
+    paddingHorizontal: Spacing.lg,
+  },
   dot: {
     width: 7,
     height: 7,
@@ -56,5 +61,9 @@ const styles = StyleSheet.create({
   },
   textMd: {
     fontSize: FontSize.sm,
+  },
+  textLg: {
+    fontSize: FontSize.md,
+    fontWeight: FontWeight.bold,
   },
 });

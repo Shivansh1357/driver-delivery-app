@@ -4,6 +4,7 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
+  Alert,
   Linking,
   Platform,
 } from 'react-native';
@@ -19,12 +20,14 @@ import {
   BorderRadius,
   Shadows,
 } from '../../../lib/constants';
+import * as Haptics from 'expo-haptics';
 
 interface StopCardProps {
   delivery: Delivery;
   index: number;
   eta: number; // seconds
   onMarkDelivered: () => void;
+  onStartDelivery?: () => void;
   isFirst?: boolean;
 }
 
@@ -44,10 +47,12 @@ export function StopCard({
   index,
   eta,
   onMarkDelivered,
+  onStartDelivery,
   isFirst,
 }: StopCardProps) {
-  const canDeliver =
-    delivery.status !== 'delivered' && delivery.status !== 'failed';
+  const isAssigned = delivery.status === 'assigned' || delivery.status === 'pending';
+  const isInTransit = delivery.status === 'in_transit';
+  const canDeliver = delivery.status !== 'delivered' && delivery.status !== 'failed';
 
   const handleNavigate = useCallback(() => {
     const encodedAddress = encodeURIComponent(delivery.address);
@@ -68,6 +73,32 @@ export function StopCard({
     }
   }, [delivery.customer_phone]);
 
+  const handleMarkDelivered = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    Alert.alert(
+      'Confirm Delivery',
+      `Mark ${delivery.order_id} for ${delivery.customer_name} as delivered?\n\nThis action cannot be undone.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Confirm Delivered',
+          style: 'default',
+          onPress: () => {
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+            onMarkDelivered();
+          },
+        },
+      ]
+    );
+  }, [delivery.order_id, delivery.customer_name, onMarkDelivered]);
+
+  const handleStartDelivery = useCallback(() => {
+    if (onStartDelivery) {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      onStartDelivery();
+    }
+  }, [onStartDelivery]);
+
   return (
     <View
       style={styles.container}
@@ -84,6 +115,13 @@ export function StopCard({
 
       {/* Content */}
       <View style={[styles.content, isFirst && styles.contentFirst]}>
+        {isFirst && (
+          <View style={styles.nextStopBadge}>
+            <Icon name="navigation" size={10} color={Colors.white} />
+            <Text style={styles.nextStopText}>NEXT STOP</Text>
+          </View>
+        )}
+
         <View style={styles.header}>
           <Text style={styles.name} numberOfLines={1}>
             {delivery.customer_name}
@@ -144,19 +182,48 @@ export function StopCard({
           ) : null}
         </View>
 
+        {/* Status-aware action buttons */}
         {canDeliver && (
-          <TouchableOpacity
-            style={styles.deliverButton}
-            onPress={onMarkDelivered}
-            activeOpacity={0.7}
-            accessibilityRole="button"
-            accessibilityLabel={`Mark ${delivery.order_id} as delivered`}
-          >
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Icon name="check" size={16} color={Colors.white} strokeWidth={3} />
-              <Text style={styles.deliverText}>Mark Delivered</Text>
-            </View>
-          </TouchableOpacity>
+          <View style={styles.deliveryActions}>
+            {isAssigned && onStartDelivery && (
+              <TouchableOpacity
+                style={styles.startButton}
+                onPress={handleStartDelivery}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel={`Start delivery for ${delivery.order_id}`}
+              >
+                <Icon name="truck" size={16} color={Colors.white} />
+                <Text style={styles.deliverText}>Start Delivery</Text>
+              </TouchableOpacity>
+            )}
+
+            {isInTransit && (
+              <TouchableOpacity
+                style={styles.deliverButton}
+                onPress={handleMarkDelivered}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel={`Mark ${delivery.order_id} as delivered`}
+              >
+                <Icon name="check" size={16} color={Colors.white} strokeWidth={3} />
+                <Text style={styles.deliverText}>Mark Delivered</Text>
+              </TouchableOpacity>
+            )}
+
+            {isAssigned && (
+              <TouchableOpacity
+                style={styles.quickDeliverButton}
+                onPress={handleMarkDelivered}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel={`Quick mark ${delivery.order_id} as delivered`}
+              >
+                <Icon name="check" size={14} color={Colors.delivered} strokeWidth={2} />
+                <Text style={styles.quickDeliverText}>Quick Deliver</Text>
+              </TouchableOpacity>
+            )}
+          </View>
         )}
       </View>
     </View>
@@ -214,6 +281,23 @@ const styles = StyleSheet.create({
   contentFirst: {
     borderColor: Colors.inTransit,
     borderWidth: 1.5,
+  },
+  nextStopBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 4,
+    backgroundColor: Colors.inTransit,
+    paddingVertical: 3,
+    paddingHorizontal: Spacing.sm,
+    borderRadius: BorderRadius.full,
+    marginBottom: Spacing.sm,
+  },
+  nextStopText: {
+    fontSize: 9,
+    fontWeight: FontWeight.bold,
+    color: Colors.white,
+    letterSpacing: 1,
   },
   header: {
     flexDirection: 'row',
@@ -298,17 +382,49 @@ const styles = StyleSheet.create({
     fontWeight: FontWeight.medium,
     color: Colors.textSecondary,
   },
-  deliverButton: {
+  deliveryActions: {
     marginTop: Spacing.sm,
+    gap: Spacing.sm,
+  },
+  startButton: {
+    paddingVertical: Spacing.md,
+    backgroundColor: Colors.inTransit,
+    borderRadius: BorderRadius.md,
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 6,
+    ...Shadows.sm,
+  },
+  deliverButton: {
     paddingVertical: Spacing.md,
     backgroundColor: Colors.delivered,
     borderRadius: BorderRadius.md,
     alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 6,
     ...Shadows.sm,
+  },
+  quickDeliverButton: {
+    paddingVertical: Spacing.sm,
+    backgroundColor: Colors.deliveredBg,
+    borderRadius: BorderRadius.md,
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 6,
+    borderWidth: 1,
+    borderColor: Colors.delivered,
   },
   deliverText: {
     fontSize: FontSize.md,
     fontWeight: FontWeight.bold,
     color: Colors.white,
+  },
+  quickDeliverText: {
+    fontSize: FontSize.sm,
+    fontWeight: FontWeight.semibold,
+    color: Colors.delivered,
   },
 });
