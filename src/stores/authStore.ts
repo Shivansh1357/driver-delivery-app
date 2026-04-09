@@ -84,9 +84,31 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         }
       }
     } else if (data.user && !data.session) {
-      // Email confirmation required — user created but not confirmed
-      set({ isLoading: false });
-      return { error: 'Please check your email to confirm your account, then sign in.' };
+      // Email confirmation blocked the session — try signing in directly
+      // (our DB trigger auto-confirms emails so this should work)
+      const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+      });
+      if (signInError) {
+        set({ isLoading: false });
+        return { error: signInError.message };
+      }
+      if (signInData.session) {
+        set({ session: signInData.session, user: signInData.user });
+        await get().fetchDriver();
+
+        // Auto-seed demo deliveries for new driver
+        if (signInData.user) {
+          try {
+            await (supabase.rpc as any)('seed_demo_deliveries', {
+              target_driver_id: signInData.user.id,
+            });
+          } catch (e) {
+            console.warn('Auto-seed failed (non-critical):', e);
+          }
+        }
+      }
     }
     set({ isLoading: false });
     return { error: null };
