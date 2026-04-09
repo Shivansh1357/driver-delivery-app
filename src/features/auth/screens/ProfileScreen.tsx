@@ -6,6 +6,7 @@ import { Input } from '../../../components/ui/Input';
 import { Button } from '../../../components/ui/Button';
 import { Card } from '../../../components/ui/Card';
 import { Icon } from '../../../components/ui/Icon';
+import { Avatar } from '../../../components/ui/Avatar';
 import { useAuthStore } from '../../../stores/authStore';
 import { useDeliveryStore } from '../../../stores/deliveryStore';
 import { supabase } from '../../../lib/supabase';
@@ -159,6 +160,47 @@ export function ProfileScreen() {
     }
   };
 
+  const [isPushTestLoading, setIsPushTestLoading] = useState(false);
+
+  const handleTestPushNotification = async () => {
+    if (!user) return;
+    setIsPushTestLoading(true);
+
+    const orderId = `ORD-PUSH-${Date.now().toString(36).toUpperCase()}`;
+
+    // Insert a new delivery — this triggers:
+    // 1. Realtime subscription → delivery appears in the app instantly
+    // 2. Postgres trigger → pg_net → Edge Function → Expo Push API
+    const { error } = await (supabase.from('deliveries') as any).insert({
+      order_id: orderId,
+      driver_id: user.id,
+      customer_name: 'Push Notification Test',
+      customer_phone: '+1555000999',
+      address: '500 Georgia St, Vancouver, BC V6B 4Y1',
+      latitude: 49.2820,
+      longitude: -123.1171,
+      status: 'assigned',
+      notes: 'This delivery was created to test push notifications',
+    });
+
+    setIsPushTestLoading(false);
+
+    if (error) {
+      Alert.alert('Error', error.message);
+    } else {
+      Alert.alert(
+        'Push Notification Triggered!',
+        `✅ Delivery ${orderId} inserted\n\n` +
+        '1️⃣  Postgres trigger fired → Edge Function called\n' +
+        '2️⃣  Edge Function sent push via Expo Push API\n' +
+        '3️⃣  Realtime subscription pushed to app\n\n' +
+        'Go to Deliveries screen to see it appear.\n' +
+        'Check Edge Function logs in Supabase Dashboard for the 200 OK.',
+        [{ text: 'Got it' }]
+      );
+    }
+  };
+
   const handleSignOut = () => {
     Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
       { text: 'Cancel', style: 'cancel' },
@@ -186,11 +228,7 @@ export function ProfileScreen() {
           accessible
           accessibilityLabel={`Profile for ${driver?.full_name || 'Driver'}, ${user?.email}`}
         >
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>
-              {(driver?.full_name || 'D')[0].toUpperCase()}
-            </Text>
-          </View>
+          <Avatar name={driver?.full_name || 'Driver'} size={88} />
           <Text style={styles.driverName}>
             {driver?.full_name || 'Driver'}
           </Text>
@@ -269,17 +307,30 @@ export function ProfileScreen() {
           />
         </Card>
 
-        {/* Seed demo data */}
+        {/* Demo tools */}
         <Card style={styles.formCard}>
-          <Text style={styles.sectionTitle}>Demo Data</Text>
+          <Text style={styles.sectionTitle}>Demo Tools</Text>
+
           <Text style={styles.seedDescription}>
-            Add 8 sample deliveries across Vancouver for testing the app.
+            Add 8 sample deliveries across Vancouver for testing.
           </Text>
           <Button
             title="Seed Demo Deliveries"
             onPress={handleSeedData}
             variant="secondary"
             loading={isSeedLoading}
+            style={{ marginBottom: Spacing.lg }}
+          />
+
+          <Text style={styles.seedDescription}>
+            Insert a new delivery to trigger the full push notification chain:
+            Postgres trigger → Edge Function → Expo Push API.
+          </Text>
+          <Button
+            title="🔔  Test Push Notification"
+            onPress={handleTestPushNotification}
+            variant="outline"
+            loading={isPushTestLoading}
           />
         </Card>
 
