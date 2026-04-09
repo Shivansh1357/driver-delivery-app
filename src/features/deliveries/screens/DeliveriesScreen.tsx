@@ -8,6 +8,7 @@ import {
   TouchableOpacity,
   Animated,
   Easing,
+  Alert,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -73,6 +74,7 @@ export function DeliveriesScreen() {
   const insets = useSafeAreaInsets();
   useRealtimeDeliveries();
 
+
   const {
     isLoading,
     filter,
@@ -81,6 +83,7 @@ export function DeliveriesScreen() {
     fetchDeliveries,
     markAsDelivered,
     startDelivery,
+    getDeliveryById,
     pendingCount,
     completedCount,
     totalCount,
@@ -112,14 +115,40 @@ export function DeliveriesScreen() {
     return () => pulse.stop();
   }, [pulseAnim]);
 
-  const handleMarkDelivered = useCallback(async (deliveryId: string) => {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    await markAsDelivered(deliveryId);
-  }, [markAsDelivered]);
+  const handleMarkDelivered = useCallback((deliveryId: string) => {
+    const delivery = getDeliveryById(deliveryId);
+    Alert.alert(
+      'Confirm Delivery',
+      `Mark ${delivery?.order_id ?? 'this delivery'} as delivered?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Confirm',
+          onPress: async () => {
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+            await markAsDelivered(deliveryId);
+          },
+        },
+      ]
+    );
+  }, [markAsDelivered, getDeliveryById]);
 
-  const handleStartDelivery = useCallback(async (deliveryId: string) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    await startDelivery(deliveryId);
+  const handleStartDelivery = useCallback((deliveryId: string) => {
+    const delivery = getDeliveryById(deliveryId);
+    Alert.alert(
+      'Start Delivery',
+      `Start delivering ${delivery?.order_id ?? 'this order'}?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Start',
+          onPress: async () => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+            await startDelivery(deliveryId);
+          },
+        },
+      ]
+    );
   }, [startDelivery]);
 
   const handleCardPress = useCallback((deliveryId: string) => {
@@ -266,7 +295,8 @@ export function DeliveriesScreen() {
     );
   }
 
-  const fabBottomOffset = Math.max(insets.bottom, Spacing.lg) + Spacing.sm;
+  // Ensure FAB sits above system navigation bar (3-button/gesture)
+  const fabBottomOffset = Math.max(insets.bottom, Spacing.xxl) + Spacing.md;
 
   const emptyConfig = FILTER_EMPTY_MESSAGES[filter] || FILTER_EMPTY_MESSAGES.all;
 
@@ -303,29 +333,31 @@ export function DeliveriesScreen() {
         }
         contentContainerStyle={[
           styles.listContent,
-          { paddingBottom: pending > 1 ? fabBottomOffset + 60 : insets.bottom + Spacing.lg },
+          { paddingBottom: pending > 1 ? fabBottomOffset + 90 : insets.bottom + Spacing.lg },
         ]}
         showsVerticalScrollIndicator={false}
       />
 
-      {/* FAB - Optimise Route */}
+      {/* FAB - Optimise Route (wrapped in pointerEvents box-none so it intercepts touches on Android) */}
       {pending > 1 && (
-        <Animated.View style={[styles.fabOuter, { bottom: fabBottomOffset, transform: [{ scale: pulseAnim }] }]}>
-          <TouchableOpacity
-            style={styles.fab}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-              navigation.navigate('OptimisedRoute');
-            }}
-            activeOpacity={0.8}
-            accessibilityRole="button"
-            accessibilityLabel="Optimise delivery route"
-            accessibilityHint="Opens the route optimisation screen"
-          >
-            <Icon name="map" size={18} color={Colors.white} />
-            <Text style={styles.fabText}>Optimise Route</Text>
-          </TouchableOpacity>
-        </Animated.View>
+        <View style={[styles.fabWrapper, { bottom: fabBottomOffset }]} pointerEvents="box-none">
+          <Animated.View style={[styles.fabOuter, { transform: [{ scale: pulseAnim }] }]}>
+            <TouchableOpacity
+              style={styles.fab}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                navigation.navigate('OptimisedRoute');
+              }}
+              activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel="Optimise delivery route"
+              accessibilityHint="Opens the route optimisation screen"
+            >
+              <Icon name="map" size={18} color={Colors.white} />
+              <Text style={styles.fabText}>Optimise Route</Text>
+            </TouchableOpacity>
+          </Animated.View>
+        </View>
       )}
     </View>
   );
@@ -483,10 +515,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
   },
   cardWrapper: {},
-  fabOuter: {
+  fabWrapper: {
     position: 'absolute',
-    right: Spacing.lg,
-    left: Spacing.lg,
+    left: 0,
+    right: 0,
+    zIndex: 999,
+    elevation: 20,
+    paddingTop: Spacing.xl,
+    paddingBottom: Spacing.sm,
+    backgroundColor: Colors.background,
+  },
+  fabOuter: {
+    marginHorizontal: Spacing.lg,
   },
   fab: {
     flexDirection: 'row',

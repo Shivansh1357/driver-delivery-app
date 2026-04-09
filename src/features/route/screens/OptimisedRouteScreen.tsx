@@ -10,6 +10,7 @@ import {
   Easing,
   Linking,
   Platform,
+  Alert,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RouteMap } from '../components/RouteMap';
@@ -133,13 +134,25 @@ export function OptimisedRouteScreen() {
     latitude && longitude ? { latitude, longitude } : null;
 
   const handleMarkDelivered = useCallback(
-    async (deliveryId: string) => {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      await markAsDelivered(deliveryId);
-      // Re-optimize after delivery completion
-      setTimeout(() => optimize(), 500);
+    (deliveryId: string) => {
+      const delivery = orderedDeliveries.find((d) => d.id === deliveryId);
+      Alert.alert(
+        'Confirm Delivery',
+        `Mark ${delivery?.order_id ?? 'this delivery'} as delivered?\n\nThe route will be re-optimised for remaining stops.`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Confirm',
+            onPress: async () => {
+              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+              await markAsDelivered(deliveryId);
+              setTimeout(() => optimize(), 500);
+            },
+          },
+        ]
+      );
     },
-    [markAsDelivered, optimize]
+    [markAsDelivered, optimize, orderedDeliveries]
   );
 
   const handleStartDelivery = useCallback(
