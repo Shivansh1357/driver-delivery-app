@@ -99,7 +99,7 @@ export function LoginScreen() {
           styles.scrollContent,
           {
             paddingTop: insets.top + Spacing.xxl,
-            paddingBottom: insets.bottom + Spacing.xxl,
+            paddingBottom: Spacing.xxl,
           },
         ]}
         keyboardShouldPersistTaps="handled"

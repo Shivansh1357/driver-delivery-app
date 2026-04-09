@@ -171,7 +171,7 @@ export function ProfileScreen() {
       style={styles.container}
       contentContainerStyle={[
         styles.contentContainer,
-        { paddingBottom: Math.max(insets.bottom, Spacing.lg) + Spacing.xxxl },
+        { paddingBottom: Spacing.xxxl },
       ]}
     >
       {/* Gradient header with avatar */}

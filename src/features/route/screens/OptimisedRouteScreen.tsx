@@ -321,7 +321,7 @@ export function OptimisedRouteScreen() {
               styles.stopsListContent,
               {
                 paddingBottom:
-                  Math.max(insets.bottom, Spacing.lg) + Spacing.md,
+                  Spacing.lg + Spacing.md,
               },
             ]}
             showsVerticalScrollIndicator={false}

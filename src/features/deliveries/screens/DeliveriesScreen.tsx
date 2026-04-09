@@ -296,7 +296,9 @@ export function DeliveriesScreen() {
   }
 
   // Ensure FAB sits above system navigation bar (3-button/gesture)
-  const fabBottomOffset = Math.max(insets.bottom, Spacing.lg);
+  // App.tsx already adds paddingBottom for system nav bar,
+  // so FAB only needs a small offset from the content edge
+  const fabBottomOffset = Spacing.md;
 
   const emptyConfig = FILTER_EMPTY_MESSAGES[filter] || FILTER_EMPTY_MESSAGES.all;
 
@@ -333,7 +335,7 @@ export function DeliveriesScreen() {
         }
         contentContainerStyle={[
           styles.listContent,
-          { paddingBottom: pending > 1 ? fabBottomOffset + 60 : insets.bottom + Spacing.lg },
+          { paddingBottom: pending > 1 ? fabBottomOffset + 60 : Spacing.lg },
         ]}
         showsVerticalScrollIndicator={false}
       />

@@ -180,7 +180,7 @@ export function PhoneVerificationScreen() {
       <View
         style={[
           styles.container,
-          { paddingTop: insets.top, paddingBottom: insets.bottom },
+          { paddingTop: insets.top },
         ]}
       >
         {/* Progress indicator */}
@@ -261,7 +261,7 @@ export function PhoneVerificationScreen() {
     <View
       style={[
         styles.container,
-        { paddingTop: insets.top, paddingBottom: insets.bottom },
+        { paddingTop: insets.top },
       ]}
     >
       {/* Top bar with back button and progress */}

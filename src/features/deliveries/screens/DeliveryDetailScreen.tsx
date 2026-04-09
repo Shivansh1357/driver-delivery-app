@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import MapView, { Marker, Circle } from 'react-native-maps';
 import { StatusBadge } from '../components/StatusBadge';
 import { Icon } from '../../../components/ui/Icon';
 import { useDeliveryStore } from '../../../stores/deliveryStore';
@@ -148,7 +149,7 @@ export function DeliveryDetailScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + Spacing.xxl }]}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: Spacing.xxl }]}
         showsVerticalScrollIndicator={false}
       >
         {/* Status Banner */}
@@ -192,34 +193,75 @@ export function DeliveryDetailScreen() {
           </View>
         </View>
 
-        {/* Address */}
+        {/* Address with inline map */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Delivery Address</Text>
-          <TouchableOpacity
-            style={styles.addressCard}
-            onPress={() => {
-              const encoded = encodeURIComponent(delivery.address);
-              const url = Platform.select({
-                ios: `maps:0,0?q=${encoded}`,
-                android: `geo:0,0?q=${encoded}`,
-                default: `https://maps.google.com/?q=${encoded}`,
-              });
-              if (url) Linking.openURL(url);
-            }}
-            activeOpacity={0.7}
-          >
-            <View style={styles.addressIconContainer}>
-              <Icon name="map-pin" size={20} color={Colors.primary} />
+          <View style={styles.mapCard}>
+            <MapView
+              style={styles.miniMap}
+              initialRegion={{
+                latitude: delivery.latitude,
+                longitude: delivery.longitude,
+                latitudeDelta: 0.006,
+                longitudeDelta: 0.006,
+              }}
+              scrollEnabled={false}
+              zoomEnabled={false}
+              rotateEnabled={false}
+              pitchEnabled={false}
+              showsUserLocation={false}
+              showsMyLocationButton={false}
+              showsCompass={false}
+              toolbarEnabled={false}
+              liteMode={Platform.OS === 'android'}
+            >
+              <Circle
+                center={{ latitude: delivery.latitude, longitude: delivery.longitude }}
+                radius={60}
+                fillColor="rgba(37, 99, 235, 0.08)"
+                strokeColor="rgba(37, 99, 235, 0.2)"
+                strokeWidth={1}
+              />
+              <Marker
+                coordinate={{ latitude: delivery.latitude, longitude: delivery.longitude }}
+                anchor={{ x: 0.5, y: 1 }}
+              >
+                <View style={styles.markerContainer}>
+                  <View style={styles.markerBubble}>
+                    <Icon name="map-pin" size={16} color={Colors.white} />
+                  </View>
+                  <View style={styles.markerArrow} />
+                </View>
+              </Marker>
+            </MapView>
+
+            {/* Address overlay at bottom of map */}
+            <View style={styles.addressOverlay}>
+              <View style={styles.addressOverlayContent}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.addressText} numberOfLines={2}>{delivery.address}</Text>
+                  <Text style={styles.coordsText}>
+                    {delivery.latitude.toFixed(4)}, {delivery.longitude.toFixed(4)}
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  style={styles.openMapsBtn}
+                  onPress={() => {
+                    const encoded = encodeURIComponent(delivery.address);
+                    const url = Platform.select({
+                      ios: `maps:0,0?q=${encoded}`,
+                      android: `geo:0,0?q=${encoded}`,
+                      default: `https://maps.google.com/?q=${encoded}`,
+                    });
+                    if (url) Linking.openURL(url);
+                  }}
+                  activeOpacity={0.7}
+                >
+                  <Icon name="navigation" size={16} color={Colors.white} />
+                </TouchableOpacity>
+              </View>
             </View>
-            <View style={styles.addressTextContainer}>
-              <Text style={styles.addressText}>{delivery.address}</Text>
-              <Text style={styles.addressHint}>Tap to open in Maps</Text>
-            </View>
-            <Icon name="external-link" size={16} color={Colors.textTertiary} />
-          </TouchableOpacity>
-          <Text style={styles.coordsText}>
-            {delivery.latitude.toFixed(4)}, {delivery.longitude.toFixed(4)}
-          </Text>
+          </View>
         </View>
 
         {/* Notes */}
@@ -465,43 +507,75 @@ const styles = StyleSheet.create({
     fontSize: FontSize.md,
     color: Colors.text,
   },
-  addressCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Colors.surface,
-    borderRadius: BorderRadius.md,
-    padding: Spacing.lg,
-    gap: Spacing.md,
+  mapCard: {
+    borderRadius: BorderRadius.lg,
+    overflow: 'hidden',
     borderWidth: 1,
     borderColor: Colors.borderLight,
-    ...Shadows.sm,
+    ...Shadows.md,
   },
-  addressIconContainer: {
-    width: 40,
-    height: 40,
+  miniMap: {
+    height: 180,
+    width: '100%',
+  },
+  markerContainer: {
+    alignItems: 'center',
+  },
+  markerBubble: {
+    backgroundColor: Colors.primary,
     borderRadius: 20,
-    backgroundColor: Colors.primaryBg,
+    width: 36,
+    height: 36,
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 3,
+    borderColor: Colors.white,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    elevation: 6,
   },
-  addressTextContainer: {
-    flex: 1,
+  markerArrow: {
+    width: 0,
+    height: 0,
+    borderLeftWidth: 6,
+    borderRightWidth: 6,
+    borderTopWidth: 8,
+    borderLeftColor: 'transparent',
+    borderRightColor: 'transparent',
+    borderTopColor: Colors.white,
+    marginTop: -1,
+  },
+  addressOverlay: {
+    backgroundColor: Colors.surface,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
+  },
+  addressOverlayContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
   },
   addressText: {
     fontSize: FontSize.md,
     color: Colors.text,
     lineHeight: 22,
   },
-  addressHint: {
-    fontSize: FontSize.xs,
-    color: Colors.textTertiary,
-    marginTop: 2,
-  },
   coordsText: {
     fontSize: FontSize.xs,
     color: Colors.textTertiary,
-    marginTop: Spacing.xs,
+    marginTop: 2,
     fontFamily: 'Courier',
+  },
+  openMapsBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: Colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...Shadows.md,
   },
   notesEditContainer: {
     backgroundColor: Colors.surface,

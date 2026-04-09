@@ -3,22 +3,15 @@ import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import { supabase } from '../../../lib/supabase';
 
-let Notifications: typeof import('expo-notifications') | null = null;
-try {
-  Notifications = require('expo-notifications');
-} catch {
-  console.warn('expo-notifications not available');
-}
-
 export async function registerPushToken(driverId: string): Promise<string | null> {
-  if (!Notifications) return null;
-
-  if (!Device.isDevice) {
-    console.log('Push notifications require a physical device');
-    return null;
-  }
-
   try {
+    const Notifications = require('expo-notifications');
+
+    if (!Device.isDevice) {
+      console.log('Push notifications require a physical device');
+      return null;
+    }
+
     const { status: existingStatus } = await Notifications.getPermissionsAsync();
     let finalStatus = existingStatus;
 
@@ -39,7 +32,6 @@ export async function registerPushToken(driverId: string): Promise<string | null
 
     const token = tokenData.data;
 
-    // Upsert token to database
     const { error } = await supabase
       .from('push_tokens')
       .upsert(
@@ -57,16 +49,16 @@ export async function registerPushToken(driverId: string): Promise<string | null
     }
 
     return token;
-  } catch (e) {
-    console.warn('Push token registration failed:', e);
+  } catch {
+    // expo-notifications not available in Expo Go SDK 53+
     return null;
   }
 }
 
 export function configurePushNotifications() {
-  if (!Notifications) return;
-
   try {
+    const Notifications = require('expo-notifications');
+
     Notifications.setNotificationHandler({
       handleNotification: async () => ({
         shouldShowAlert: true,
@@ -85,7 +77,7 @@ export function configurePushNotifications() {
         lightColor: '#2563EB',
       });
     }
-  } catch (e) {
-    console.warn('Notification configuration failed:', e);
+  } catch {
+    // expo-notifications not available
   }
 }
