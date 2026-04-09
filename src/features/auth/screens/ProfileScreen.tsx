@@ -113,7 +113,6 @@ export function ProfileScreen() {
   const { completedCount, totalCount, deliveries } = useDeliveryStore();
   const [fullName, setFullName] = useState(driver?.full_name || '');
   const [isSaving, setIsSaving] = useState(false);
-  const [isSeedLoading, setIsSeedLoading] = useState(false);
 
   const completed = completedCount();
   const total = totalCount();
@@ -141,23 +140,6 @@ export function ProfileScreen() {
       Alert.alert('Error', result.error);
     } else {
       Alert.alert('Success', 'Profile updated!');
-    }
-  };
-
-  const handleSeedData = async () => {
-    if (!user) return;
-    setIsSeedLoading(true);
-    const { error } = await (supabase.rpc as any)('seed_demo_deliveries', {
-      target_driver_id: user.id,
-    });
-    setIsSeedLoading(false);
-    if (error) {
-      Alert.alert('Error', error.message);
-    } else {
-      Alert.alert(
-        'Success',
-        'Demo deliveries seeded! Pull to refresh on the deliveries screen.'
-      );
     }
   };
 
@@ -269,31 +251,6 @@ export function ProfileScreen() {
             onPress={handleSave}
             loading={isSaving}
           />
-        </Card>
-
-        {/* Demo actions */}
-        <Card style={styles.formCard}>
-          <View style={styles.demoHeader}>
-            <Text style={styles.sectionTitle}>Demo Actions</Text>
-            <View style={styles.demoBadge}>
-              <Text style={styles.demoBadgeText}>DEV</Text>
-            </View>
-          </View>
-          <Text style={styles.demoDescription}>
-            Populate your account with sample delivery data for testing. This
-            will create 8 demo deliveries across Vancouver with various statuses
-            (pending, assigned, in-transit).
-          </Text>
-          <Button
-            title="Seed Demo Deliveries"
-            onPress={handleSeedData}
-            variant="secondary"
-            loading={isSeedLoading}
-            style={styles.demoButton}
-          />
-          <Text style={styles.demoHint}>
-            Pull to refresh on the deliveries screen after seeding
-          </Text>
         </Card>
 
         {/* Sign out */}
