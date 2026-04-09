@@ -17,6 +17,7 @@ import { DeliveryCard } from '../components/DeliveryCard';
 import { DeliveryCardSkeleton } from '../components/DeliveryCardSkeleton';
 import { EmptyState } from '../../../components/ui/EmptyState';
 import { Icon } from '../../../components/ui/Icon';
+import { Avatar } from '../../../components/ui/Avatar';
 import type { IconName } from '../../../components/ui/Icon';
 import { useRealtimeDeliveries } from '../hooks/useRealtimeDeliveries';
 import { useDeliveryStore } from '../../../stores/deliveryStore';
@@ -188,11 +189,7 @@ export function DeliveriesScreen() {
           accessibilityHint="Opens your driver profile"
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>
-              {(driver?.full_name || 'D')[0].toUpperCase()}
-            </Text>
-          </View>
+          <Avatar name={driver?.full_name || 'Driver'} size={44} />
         </TouchableOpacity>
       </View>
 

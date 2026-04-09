@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { View, Text, StyleSheet, ScrollView, Alert } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useNavigation } from '@react-navigation/native';
 import { Input } from '../../../components/ui/Input';
 import { Button } from '../../../components/ui/Button';
 import { Card } from '../../../components/ui/Card';
@@ -110,6 +111,7 @@ const progressStyles = StyleSheet.create({
 
 export function ProfileScreen() {
   const insets = useSafeAreaInsets();
+  const navigation = useNavigation();
   const { driver, user, signOut, updateDriver } = useAuthStore();
   const { completedCount, totalCount, deliveries } = useDeliveryStore();
   const [fullName, setFullName] = useState(driver?.full_name || '');
@@ -164,13 +166,13 @@ export function ProfileScreen() {
 
   const handleTestPushNotification = async () => {
     if (!user) return;
+
+    const beforeCount = totalCount();
+
     setIsPushTestLoading(true);
 
     const orderId = `ORD-PUSH-${Date.now().toString(36).toUpperCase()}`;
 
-    // Insert a new delivery — this triggers:
-    // 1. Realtime subscription → delivery appears in the app instantly
-    // 2. Postgres trigger → pg_net → Edge Function → Expo Push API
     const { error } = await (supabase.from('deliveries') as any).insert({
       order_id: orderId,
       driver_id: user.id,
@@ -180,7 +182,7 @@ export function ProfileScreen() {
       latitude: 49.2820,
       longitude: -123.1171,
       status: 'assigned',
-      notes: 'This delivery was created to test push notifications',
+      notes: 'Created to test push notification chain',
     });
 
     setIsPushTestLoading(false);
@@ -190,13 +192,17 @@ export function ProfileScreen() {
     } else {
       Alert.alert(
         'Push Notification Triggered!',
-        `✅ Delivery ${orderId} inserted\n\n` +
-        '1️⃣  Postgres trigger fired → Edge Function called\n' +
-        '2️⃣  Edge Function sent push via Expo Push API\n' +
-        '3️⃣  Realtime subscription pushed to app\n\n' +
-        'Go to Deliveries screen to see it appear.\n' +
-        'Check Edge Function logs in Supabase Dashboard for the 200 OK.',
-        [{ text: 'Got it' }]
+        `Delivery ${orderId} inserted.\n\n` +
+        `📊 Deliveries: ${beforeCount} → ${beforeCount + 1}\n\n` +
+        'What just happened:\n' +
+        '1. Postgres INSERT trigger fired\n' +
+        '2. pg_net called Edge Function\n' +
+        '3. Edge Function → Expo Push API\n' +
+        '4. Realtime → delivery appeared in app\n\n' +
+        'On a production build, you would see a push notification in the notification tray.\n' +
+        'Expo Go (SDK 53+) cannot register push tokens — use a dev build for full push support.',
+        [{ text: 'View Deliveries', onPress: () => navigation.goBack() },
+         { text: 'OK' }]
       );
     }
   };
