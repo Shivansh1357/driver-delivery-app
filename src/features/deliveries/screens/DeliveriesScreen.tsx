@@ -10,7 +10,7 @@ import {
   Easing,
   Alert,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets, SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { DeliveryCard } from '../components/DeliveryCard';
@@ -170,7 +170,7 @@ export function DeliveriesScreen() {
   const progressRatio = total > 0 ? completed / total : 0;
 
   const renderHeader = () => (
-    <View style={[styles.headerContainer, { paddingTop: Math.max(insets.top, Spacing.lg) }]}>
+    <View style={[styles.headerContainer, { paddingTop: Spacing.lg }]}>
       <View style={styles.greeting}>
         <View>
           <Text style={styles.greetingLabel}>{getGreeting()}</Text>
@@ -284,24 +284,24 @@ export function DeliveriesScreen() {
 
   if (isLoading && deliveries.length === 0) {
     return (
-      <View style={styles.container}>
+      <SafeAreaView style={styles.container} edges={['top']}>
         {renderHeader()}
         <View style={styles.list}>
           {[1, 2, 3].map((i) => (
             <DeliveryCardSkeleton key={i} />
           ))}
         </View>
-      </View>
+      </SafeAreaView>
     );
   }
 
   // Ensure FAB sits above system navigation bar (3-button/gesture)
-  const fabBottomOffset = insets.bottom + Spacing.xs;
+  const fabBottomOffset = Math.max(insets.bottom, Spacing.lg);
 
   const emptyConfig = FILTER_EMPTY_MESSAGES[filter] || FILTER_EMPTY_MESSAGES.all;
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top']}>
       <FlatList
         data={deliveries}
         keyExtractor={(item) => item.id}
@@ -359,7 +359,7 @@ export function DeliveriesScreen() {
           </Animated.View>
         </View>
       )}
-    </View>
+    </SafeAreaView>
   );
 }
 

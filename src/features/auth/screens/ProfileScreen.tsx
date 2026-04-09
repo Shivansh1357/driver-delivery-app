@@ -400,6 +400,7 @@ const styles = StyleSheet.create({
   todayHeader: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: Spacing.sm,
     marginBottom: Spacing.md,
   },
   todayIcon: {
