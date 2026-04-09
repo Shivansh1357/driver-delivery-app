@@ -143,6 +143,22 @@ export function ProfileScreen() {
     }
   };
 
+  const [isSeedLoading, setIsSeedLoading] = useState(false);
+
+  const handleSeedData = async () => {
+    if (!user) return;
+    setIsSeedLoading(true);
+    const { error } = await (supabase.rpc as any)('seed_demo_deliveries', {
+      target_driver_id: user.id,
+    });
+    setIsSeedLoading(false);
+    if (error) {
+      Alert.alert('Error', error.message);
+    } else {
+      Alert.alert('Success', '8 demo deliveries added! Pull to refresh on the deliveries screen.');
+    }
+  };
+
   const handleSignOut = () => {
     Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
       { text: 'Cancel', style: 'cancel' },
@@ -250,6 +266,20 @@ export function ProfileScreen() {
             title="Save Changes"
             onPress={handleSave}
             loading={isSaving}
+          />
+        </Card>
+
+        {/* Seed demo data */}
+        <Card style={styles.formCard}>
+          <Text style={styles.sectionTitle}>Demo Data</Text>
+          <Text style={styles.seedDescription}>
+            Add 8 sample deliveries across Vancouver for testing the app.
+          </Text>
+          <Button
+            title="Seed Demo Deliveries"
+            onPress={handleSeedData}
+            variant="secondary"
+            loading={isSeedLoading}
           />
         </Card>
 
@@ -434,6 +464,12 @@ const styles = StyleSheet.create({
     fontSize: FontSize.xs,
     color: Colors.textTertiary,
     textAlign: 'center',
+  },
+  seedDescription: {
+    fontSize: FontSize.sm,
+    color: Colors.textSecondary,
+    marginBottom: Spacing.lg,
+    lineHeight: 20,
   },
   signOutButton: {
     marginTop: Spacing.sm,

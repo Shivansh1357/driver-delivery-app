@@ -72,6 +72,17 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     if (data.session) {
       set({ session: data.session, user: data.user });
       await get().fetchDriver();
+
+      // Auto-seed demo deliveries for new driver
+      if (data.user) {
+        try {
+          await (supabase.rpc as any)('seed_demo_deliveries', {
+            target_driver_id: data.user.id,
+          });
+        } catch (e) {
+          console.warn('Auto-seed failed (non-critical):', e);
+        }
+      }
     } else if (data.user && !data.session) {
       // Email confirmation required — user created but not confirmed
       set({ isLoading: false });
