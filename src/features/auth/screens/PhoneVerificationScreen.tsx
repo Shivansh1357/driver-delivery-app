@@ -67,11 +67,18 @@ export function PhoneVerificationScreen() {
       setUseDemoMode(true);
       setStep('otp');
       setResendTimer(60);
+      // Show toast so user knows the demo code
+      Alert.alert(
+        'Demo Mode',
+        'SMS provider is not configured.\n\nUse OTP code: 123456',
+        [{ text: 'Got it' }]
+      );
     } else {
       // Real OTP sent via SMS
       setUseDemoMode(false);
       setStep('otp');
       setResendTimer(60);
+      Alert.alert('Code Sent', `A 6-digit code has been sent to ${formattedPhone}`, [{ text: 'OK' }]);
     }
 
     setIsLoading(false);
