@@ -35,17 +35,28 @@ import { ErrorBoundary } from '../../../components/ErrorBoundary';
 
 // Wraps RouteMap in an ErrorBoundary so Google Maps crash doesn't kill the app
 function MapFallback(props: React.ComponentProps<typeof RouteMap>) {
+  const stopCount = props.orderedDeliveries.length;
   return (
     <ErrorBoundary
       fallback={
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.background, padding: Spacing.xxl }}>
-          <Icon name="map" size={48} color={Colors.textTertiary} />
-          <Text style={{ fontSize: FontSize.lg, fontWeight: FontWeight.semibold, color: Colors.text, marginTop: Spacing.md, textAlign: 'center' }}>
-            Map unavailable
+        <View style={{ flex: 1, backgroundColor: '#E8F0FE', alignItems: 'center', justifyContent: 'center', padding: Spacing.xl }}>
+          <View style={{ width: 80, height: 80, borderRadius: 40, backgroundColor: Colors.primaryBg, alignItems: 'center', justifyContent: 'center', marginBottom: Spacing.lg, ...Shadows.md }}>
+            <Icon name="map" size={36} color={Colors.primary} />
+          </View>
+          <Text style={{ fontSize: FontSize.lg, fontWeight: FontWeight.bold, color: Colors.text, marginBottom: Spacing.xs }}>
+            Route Calculated
           </Text>
-          <Text style={{ fontSize: FontSize.sm, color: Colors.textSecondary, marginTop: Spacing.sm, textAlign: 'center' }}>
-            Google Maps API key not configured.{'\n'}Stops are listed below.
+          <Text style={{ fontSize: FontSize.md, color: Colors.textSecondary, textAlign: 'center', lineHeight: 22 }}>
+            {stopCount} stops optimised via OSRM{'\n'}See the ordered list below
           </Text>
+          {props.driverLocation && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: Spacing.md, backgroundColor: Colors.white, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm, borderRadius: BorderRadius.full, ...Shadows.sm }}>
+              <Icon name="navigation" size={14} color={Colors.delivered} />
+              <Text style={{ fontSize: FontSize.sm, color: Colors.delivered, fontWeight: FontWeight.semibold, marginLeft: Spacing.xs }}>
+                GPS Active
+              </Text>
+            </View>
+          )}
         </View>
       }
     >
