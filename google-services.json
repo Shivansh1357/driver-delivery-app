@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "8088496783",
+    "project_id": "delivery-app-c2aa9",
+    "storage_bucket": "delivery-app-c2aa9.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:8088496783:android:4548decd4bcbdd9e509efa",
+        "android_client_info": {
+          "package_name": "com.driverdelivery.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBVko8HroA-puCtDE1WY4WrUv66RrFOqcc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

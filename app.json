@@ -25,6 +25,7 @@
         "backgroundColor": "#2563EB"
       },
       "edgeToEdgeEnabled": false,
+      "googleServicesFile": "./google-services.json",
       "package": "com.driverdelivery.app",
       "permissions": [
         "ACCESS_FINE_LOCATION",
