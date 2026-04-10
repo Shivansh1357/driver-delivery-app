@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Driver Delivery App Icon Generator</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #1a1a2e;
+    color: #e0e0e0;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 40px 20px;
+    min-height: 100vh;
+  }
+  h1 { font-size: 28px; margin-bottom: 8px; color: #fff; }
+  .subtitle { color: #888; margin-bottom: 32px; font-size: 14px; letter-spacing: 0.3px; }
+  .icons-row {
+    display: flex;
+    gap: 48px;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin-bottom: 40px;
+  }
+  .icon-block {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+  }
+  .icon-block h2 { font-size: 16px; color: #aaa; font-weight: 500; }
+  canvas {
+    border-radius: 12px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+  }
+  .previews {
+    display: flex;
+    gap: 24px;
+    align-items: flex-end;
+    margin-bottom: 40px;
+  }
+  .preview-item { text-align: center; }
+  .preview-item p { font-size: 12px; color: #666; margin-top: 6px; }
+  .preview-item canvas { border-radius: 8px; }
+  .btn-row { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
+  button {
+    padding: 12px 28px;
+    border: none;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.1s, box-shadow 0.2s;
+  }
+  button:active { transform: scale(0.97); }
+  .btn-primary {
+    background: linear-gradient(135deg, #2563EB, #1D4ED8);
+    color: #fff;
+    box-shadow: 0 4px 16px rgba(37,99,235,0.4);
+  }
+  .btn-secondary {
+    background: #2a2a3e;
+    color: #ccc;
+    border: 1px solid #3a3a52;
+  }
+</style>
+</head>
+<body>
+
+<h1>Driver Delivery App Icon</h1>
+<p class="subtitle">1024 &times; 1024 &mdash; Full Icon + Adaptive Foreground</p>
+
+<div class="icons-row">
+  <div class="icon-block">
+    <h2>Full App Icon</h2>
+    <canvas id="fullIcon" width="1024" height="1024"></canvas>
+  </div>
+  <div class="icon-block">
+    <h2>Adaptive Foreground</h2>
+    <canvas id="foregroundIcon" width="1024" height="1024" style="background: repeating-conic-gradient(#2a2a3e 0% 25%, #1a1a2e 0% 50%) 50% / 32px 32px;"></canvas>
+  </div>
+</div>
+
+<h2 style="margin-bottom:16px; font-size:14px; color:#666;">Size Previews</h2>
+<div class="previews">
+  <div class="preview-item">
+    <canvas id="prev512" width="512" height="512"></canvas>
+    <p>512px</p>
+  </div>
+  <div class="preview-item">
+    <canvas id="prev192" width="192" height="192"></canvas>
+    <p>192px</p>
+  </div>
+  <div class="preview-item">
+    <canvas id="prev96" width="96" height="96"></canvas>
+    <p>96px</p>
+  </div>
+  <div class="preview-item">
+    <canvas id="prev48" width="48" height="48"></canvas>
+    <p>48px</p>
+  </div>
+</div>
+
+<div class="btn-row">
+  <button class="btn-primary" onclick="download('fullIcon', 'app-icon-1024.png')">Download Full Icon (PNG)</button>
+  <button class="btn-secondary" onclick="download('foregroundIcon', 'adaptive-foreground-1024.png')">Download Foreground (PNG)</button>
+</div>
+
+<script>
+// ── Drawing helpers ──
+
+function drawRoundedRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+function drawTruck(ctx, cx, cy, scale) {
+  // Truck body (cargo box)
+  const bw = 280 * scale;  // body width
+  const bh = 180 * scale;  // body height
+  const bx = cx - 80 * scale;
+  const by = cy - 60 * scale;
+  const br = 18 * scale;
+
+  // Cargo box
+  ctx.beginPath();
+  drawRoundedRect(ctx, bx - bw/2, by - bh/2, bw, bh, br);
+  ctx.fill();
+
+  // Cab
+  const cw = 130 * scale;
+  const ch = 140 * scale;
+  const cabX = bx + bw/2;
+  const cabY = by - bh/2 + (bh - ch);
+  const cabR = 18 * scale;
+
+  ctx.beginPath();
+  ctx.moveTo(cabX, cabY);
+  ctx.lineTo(cabX + cw * 0.5, cabY);
+  // Windshield curve
+  ctx.quadraticCurveTo(cabX + cw, cabY + ch * 0.1, cabX + cw, cabY + ch * 0.45);
+  ctx.lineTo(cabX + cw, cabY + ch - cabR);
+  ctx.quadraticCurveTo(cabX + cw, cabY + ch, cabX + cw - cabR, cabY + ch);
+  ctx.lineTo(cabX, cabY + ch);
+  ctx.closePath();
+  ctx.fill();
+
+  // Bumper / undercarriage bar
+  const barY = by + bh/2;
+  const barH = 16 * scale;
+  ctx.beginPath();
+  drawRoundedRect(ctx, bx - bw/2 - 4*scale, barY, bw + cw + 8*scale, barH, 6*scale);
+  ctx.fill();
+
+  // Wheels
+  const wheelR = 36 * scale;
+  const wheelY = barY + barH + wheelR * 0.4;
+  const rimR = 18 * scale;
+
+  // Rear wheel
+  const rearWheelX = bx - bw/2 + 70 * scale;
+  ctx.beginPath();
+  ctx.arc(rearWheelX, wheelY, wheelR, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Front wheel
+  const frontWheelX = cabX + cw - 40 * scale;
+  ctx.beginPath();
+  ctx.arc(frontWheelX, wheelY, wheelR, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Wheel hubs (cutouts)
+  return { rearWheelX, frontWheelX, wheelY, rimR, wheelR };
+}
+
+function drawLocationPin(ctx, px, py, scale) {
+  const r = 28 * scale;
+  ctx.beginPath();
+  ctx.arc(px, py - r * 0.3, r, Math.PI * 0.15, Math.PI * 0.85, true);
+  ctx.lineTo(px, py + r * 1.6);
+  ctx.closePath();
+  ctx.fill();
+
+  // Inner circle (cutout will be drawn separately)
+  return { cx: px, cy: py - r * 0.3, innerR: r * 0.45 };
+}
+
+function drawRoute(ctx, sx, sy, ex, ey, scale) {
+  ctx.beginPath();
+  const mx = (sx + ex) / 2;
+  const cp1y = sy + 40 * scale;
+  const cp2y = ey - 40 * scale;
+  ctx.moveTo(sx, sy);
+  ctx.bezierCurveTo(sx + 30*scale, cp1y, ex - 30*scale, cp2y, ex, ey);
+  ctx.stroke();
+
+  // Dashes
+  ctx.setLineDash([12 * scale, 8 * scale]);
+  ctx.beginPath();
+  ctx.moveTo(sx, sy);
+  ctx.bezierCurveTo(sx + 30*scale, cp1y, ex - 30*scale, cp2y, ex, ey);
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+// ── Render Full Icon ──
+
+function renderFullIcon(canvas) {
+  const s = canvas.width;
+  const ctx = canvas.getContext('2d');
+
+  // Background rounded square
+  const radius = s * 0.22;  // iOS-style rounding
+  const grad = ctx.createLinearGradient(0, 0, s, s);
+  grad.addColorStop(0, '#2563EB');
+  grad.addColorStop(1, '#1D4ED8');
+
+  drawRoundedRect(ctx, 0, 0, s, s, radius);
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  // Subtle inner glow
+  const innerGrad = ctx.createRadialGradient(s*0.35, s*0.3, 0, s*0.5, s*0.5, s*0.7);
+  innerGrad.addColorStop(0, 'rgba(255,255,255,0.12)');
+  innerGrad.addColorStop(1, 'rgba(255,255,255,0)');
+  drawRoundedRect(ctx, 0, 0, s, s, radius);
+  ctx.fillStyle = innerGrad;
+  ctx.fill();
+
+  const scale = s / 1024;
+
+  // Route line (behind truck)
+  ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+  ctx.lineWidth = 5 * scale;
+  ctx.lineCap = 'round';
+  drawRoute(ctx, 280*scale, 720*scale, 740*scale, 720*scale, scale);
+
+  // Three small dots along the route
+  ctx.fillStyle = 'rgba(255,255,255,0.25)';
+  [340, 510, 680].forEach(x => {
+    ctx.beginPath();
+    ctx.arc(x*scale, 720*scale, 5*scale, 0, Math.PI*2);
+    ctx.fill();
+  });
+
+  // Truck
+  ctx.fillStyle = '#ffffff';
+  const wheels = drawTruck(ctx, s*0.5, s*0.42, scale);
+
+  // Wheel hub cutouts (background color)
+  ctx.fillStyle = '#1D4ED8';
+  ctx.beginPath();
+  ctx.arc(wheels.rearWheelX, wheels.wheelY, wheels.rimR, 0, Math.PI*2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(wheels.frontWheelX, wheels.wheelY, wheels.rimR, 0, Math.PI*2);
+  ctx.fill();
+
+  // Location pin (top-right area)
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  const pin = drawLocationPin(ctx, 720*scale, 220*scale, scale);
+
+  // Pin inner cutout
+  ctx.fillStyle = '#2563EB';
+  ctx.beginPath();
+  ctx.arc(pin.cx, pin.cy, pin.innerR, 0, Math.PI*2);
+  ctx.fill();
+
+  // Small speed lines behind truck
+  ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+  ctx.lineWidth = 4 * scale;
+  ctx.lineCap = 'round';
+  const linesX = 200 * scale;
+  [380, 420, 460].forEach((ly, i) => {
+    const lw = (50 + i * 15) * scale;
+    ctx.beginPath();
+    ctx.moveTo(linesX, ly * scale);
+    ctx.lineTo(linesX + lw, ly * scale);
+    ctx.stroke();
+  });
+}
+
+// ── Render Adaptive Foreground ──
+
+function renderForeground(canvas) {
+  const s = canvas.width;
+  const ctx = canvas.getContext('2d');
+  const scale = s / 1024;
+
+  ctx.clearRect(0, 0, s, s);
+
+  // Route line
+  ctx.strokeStyle = 'rgba(37,99,235,0.2)';
+  ctx.lineWidth = 5 * scale;
+  ctx.lineCap = 'round';
+  drawRoute(ctx, 280*scale, 720*scale, 740*scale, 720*scale, scale);
+
+  // Route dots
+  ctx.fillStyle = 'rgba(37,99,235,0.25)';
+  [340, 510, 680].forEach(x => {
+    ctx.beginPath();
+    ctx.arc(x*scale, 720*scale, 5*scale, 0, Math.PI*2);
+    ctx.fill();
+  });
+
+  // Truck in primary blue
+  ctx.fillStyle = '#2563EB';
+  const wheels = drawTruck(ctx, s*0.5, s*0.42, scale);
+
+  // Wheel hub cutouts (transparent - just clear)
+  ctx.globalCompositeOperation = 'destination-out';
+  ctx.fillStyle = '#000';
+  ctx.beginPath();
+  ctx.arc(wheels.rearWheelX, wheels.wheelY, wheels.rimR, 0, Math.PI*2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(wheels.frontWheelX, wheels.wheelY, wheels.rimR, 0, Math.PI*2);
+  ctx.fill();
+  ctx.globalCompositeOperation = 'source-over';
+
+  // Wheel hub rings
+  ctx.strokeStyle = '#2563EB';
+  ctx.lineWidth = 3 * scale;
+  ctx.beginPath();
+  ctx.arc(wheels.rearWheelX, wheels.wheelY, wheels.rimR, 0, Math.PI*2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(wheels.frontWheelX, wheels.wheelY, wheels.rimR, 0, Math.PI*2);
+  ctx.stroke();
+
+  // Location pin
+  ctx.fillStyle = 'rgba(37,99,235,0.7)';
+  const pin = drawLocationPin(ctx, 720*scale, 220*scale, scale);
+
+  // Pin inner cutout
+  ctx.globalCompositeOperation = 'destination-out';
+  ctx.fillStyle = '#000';
+  ctx.beginPath();
+  ctx.arc(pin.cx, pin.cy, pin.innerR, 0, Math.PI*2);
+  ctx.fill();
+  ctx.globalCompositeOperation = 'source-over';
+
+  // Pin ring
+  ctx.strokeStyle = 'rgba(37,99,235,0.7)';
+  ctx.lineWidth = 3 * scale;
+  ctx.beginPath();
+  ctx.arc(pin.cx, pin.cy, pin.innerR, 0, Math.PI*2);
+  ctx.stroke();
+
+  // Speed lines
+  ctx.strokeStyle = 'rgba(37,99,235,0.3)';
+  ctx.lineWidth = 4 * scale;
+  ctx.lineCap = 'round';
+  const linesX = 200 * scale;
+  [380, 420, 460].forEach((ly, i) => {
+    const lw = (50 + i * 15) * scale;
+    ctx.beginPath();
+    ctx.moveTo(linesX, ly * scale);
+    ctx.lineTo(linesX + lw, ly * scale);
+    ctx.stroke();
+  });
+}
+
+// ── Render previews ──
+
+function renderPreview(srcCanvas, destCanvas) {
+  const ctx = destCanvas.getContext('2d');
+  ctx.clearRect(0, 0, destCanvas.width, destCanvas.height);
+  ctx.drawImage(srcCanvas, 0, 0, destCanvas.width, destCanvas.height);
+}
+
+// ── Download ──
+
+function download(canvasId, filename) {
+  const canvas = document.getElementById(canvasId);
+  const link = document.createElement('a');
+  link.download = filename;
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+}
+
+// ── Init ──
+
+const fullCanvas = document.getElementById('fullIcon');
+const fgCanvas = document.getElementById('foregroundIcon');
+
+renderFullIcon(fullCanvas);
+renderForeground(fgCanvas);
+
+// Scale display size (CSS) so they don't overflow the viewport
+fullCanvas.style.width = '420px';
+fullCanvas.style.height = '420px';
+fgCanvas.style.width = '420px';
+fgCanvas.style.height = '420px';
+
+// Previews of the full icon at different sizes
+['prev512', 'prev192', 'prev96', 'prev48'].forEach(id => {
+  const dest = document.getElementById(id);
+  dest.style.width = dest.width + 'px';
+  dest.style.height = dest.height + 'px';
+  renderPreview(fullCanvas, dest);
+});
+</script>
+
+</body>
+</html>

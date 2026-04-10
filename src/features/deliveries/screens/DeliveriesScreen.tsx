@@ -3,6 +3,7 @@ import {
   View,
   Text,
   FlatList,
+  ScrollView,
   StyleSheet,
   RefreshControl,
   TouchableOpacity,
@@ -250,8 +251,13 @@ export function DeliveriesScreen() {
         </View>
       )}
 
-      {/* Filter tabs */}
-      <View style={styles.filterRow} accessibilityRole="tablist">
+      {/* Filter tabs — horizontal scroll for small screens */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.filterRow}
+        accessibilityRole="tablist"
+      >
         {FILTERS.map((f) => {
           const count = getFilterCount(f.key);
           const isActive = filter === f.key;
@@ -275,7 +281,7 @@ export function DeliveriesScreen() {
             </TouchableOpacity>
           );
         })}
-      </View>
+      </ScrollView>
     </View>
   );
 
