@@ -31,6 +31,28 @@ import {
   Shadows,
 } from '../../../lib/constants';
 import * as Haptics from 'expo-haptics';
+import { ErrorBoundary } from '../../../components/ErrorBoundary';
+
+// Wraps RouteMap in an ErrorBoundary so Google Maps crash doesn't kill the app
+function MapFallback(props: React.ComponentProps<typeof RouteMap>) {
+  return (
+    <ErrorBoundary
+      fallback={
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.background, padding: Spacing.xxl }}>
+          <Icon name="map" size={48} color={Colors.textTertiary} />
+          <Text style={{ fontSize: FontSize.lg, fontWeight: FontWeight.semibold, color: Colors.text, marginTop: Spacing.md, textAlign: 'center' }}>
+            Map unavailable
+          </Text>
+          <Text style={{ fontSize: FontSize.sm, color: Colors.textSecondary, marginTop: Spacing.sm, textAlign: 'center' }}>
+            Google Maps API key not configured.{'\n'}Stops are listed below.
+          </Text>
+        </View>
+      }
+    >
+      <RouteMap {...props} />
+    </ErrorBoundary>
+  );
+}
 
 function SpinningIcon({ isSpinning }: { isSpinning: boolean }) {
   const spinAnim = useRef(new Animated.Value(0)).current;
@@ -187,7 +209,7 @@ export function OptimisedRouteScreen() {
     <View style={styles.container}>
       {/* Map section - top 55% */}
       <View style={styles.mapContainer}>
-        <RouteMap
+        <MapFallback
           driverLocation={driverLocation}
           orderedDeliveries={orderedDeliveries}
           polylineCoordinates={polylineCoordinates}

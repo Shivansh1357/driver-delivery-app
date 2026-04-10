@@ -199,8 +199,7 @@ export function ProfileScreen() {
         '2. pg_net called Edge Function\n' +
         '3. Edge Function → Expo Push API\n' +
         '4. Realtime → delivery appeared in app\n\n' +
-        'On a production build, you would see a push notification in the notification tray.\n' +
-        'Expo Go (SDK 53+) cannot register push tokens — use a dev build for full push support.',
+        'Check your notification tray for the push notification!',
         [{ text: 'View Deliveries', onPress: () => navigation.goBack() },
          { text: 'OK' }]
       );

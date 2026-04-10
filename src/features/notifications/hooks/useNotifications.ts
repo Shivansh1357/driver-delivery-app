@@ -1,62 +1,47 @@
 import { useEffect } from 'react';
-import Constants from 'expo-constants';
+import * as Notifications from 'expo-notifications';
 import { useAuthStore } from '../../../stores/authStore';
 import { useDeliveryStore } from '../../../stores/deliveryStore';
-
-// Push notifications are NOT supported in Expo Go (SDK 53+).
-// They only work in development builds and production builds.
-// We skip all notification code when running in Expo Go.
-const isExpoGo = Constants.appOwnership === 'expo';
+import { registerPushToken } from '../services/pushTokenService';
 
 export function useNotifications() {
   const user = useAuthStore((s) => s.user);
   const { fetchDeliveries } = useDeliveryStore();
 
   useEffect(() => {
-    if (!user || isExpoGo) return;
+    if (!user) return;
 
-    let notificationSub: any = null;
-    let responseSub: any = null;
+    // Configure notification display behavior (foreground)
+    Notifications.setNotificationHandler({
+      handleNotification: async () => ({
+        shouldShowAlert: true,
+        shouldPlaySound: true,
+        shouldSetBadge: false,
+        shouldShowBanner: true,
+        shouldShowList: true,
+      }),
+    });
 
-    (async () => {
-      try {
-        const Notifications = require('expo-notifications');
+    // Register push token
+    registerPushToken(user.id).catch((e) =>
+      console.warn('[NOTIFICATIONS] Token registration failed:', e)
+    );
 
-        Notifications.setNotificationHandler({
-          handleNotification: async () => ({
-            shouldShowAlert: true,
-            shouldPlaySound: true,
-            shouldSetBadge: false,
-            shouldShowBanner: true,
-            shouldShowList: true,
-          }),
-        });
+    // Foreground: refresh deliveries when notification arrives
+    const notificationSub = Notifications.addNotificationReceivedListener(() => {
+      console.log('[NOTIFICATIONS] Foreground notification received');
+      fetchDeliveries();
+    });
 
-        // Register push token
-        try {
-          const { registerPushToken } = require('../services/pushTokenService');
-          await registerPushToken(user.id);
-        } catch {
-          // Token registration not available
-        }
-
-        // Foreground: refresh deliveries when notification arrives
-        notificationSub = Notifications.addNotificationReceivedListener(() => {
-          fetchDeliveries();
-        });
-
-        // Tap: refresh deliveries and navigate
-        responseSub = Notifications.addNotificationResponseReceivedListener(() => {
-          fetchDeliveries();
-        });
-      } catch {
-        // expo-notifications not available
-      }
-    })();
+    // Tap: refresh deliveries
+    const responseSub = Notifications.addNotificationResponseReceivedListener(() => {
+      console.log('[NOTIFICATIONS] Notification tapped');
+      fetchDeliveries();
+    });
 
     return () => {
-      notificationSub?.remove();
-      responseSub?.remove();
+      notificationSub.remove();
+      responseSub.remove();
     };
   }, [user?.id]);
 }
