@@ -55,32 +55,72 @@ function decodePolyline(encoded: string): Coordinate[] {
   return coordinates;
 }
 
-// Fetch distance matrix from OSRM
+// Haversine distance between two coordinates (meters)
+function haversineDistance(a: Coordinate, b: Coordinate): number {
+  const R = 6371000;
+  const dLat = ((b.latitude - a.latitude) * Math.PI) / 180;
+  const dLon = ((b.longitude - a.longitude) * Math.PI) / 180;
+  const lat1 = (a.latitude * Math.PI) / 180;
+  const lat2 = (b.latitude * Math.PI) / 180;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+// Build a local distance/duration matrix using Haversine (fallback when OSRM fails)
+function buildLocalMatrix(coordinates: Coordinate[]): { distances: number[][]; durations: number[][] } {
+  const n = coordinates.length;
+  const distances: number[][] = Array.from({ length: n }, () => new Array(n).fill(0));
+  const durations: number[][] = Array.from({ length: n }, () => new Array(n).fill(0));
+  const AVG_SPEED_MPS = 11; // ~40 km/h urban driving
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) {
+      const d = haversineDistance(coordinates[i], coordinates[j]) * 1.3; // 30% road factor
+      distances[i][j] = d;
+      durations[i][j] = d / AVG_SPEED_MPS;
+    }
+  }
+  return { distances, durations };
+}
+
+// Fetch with retry
+async function fetchWithRetry(url: string, retries = 3, delay = 1000): Promise<Response> {
+  for (let i = 0; i < retries; i++) {
+    try {
+      const response = await fetch(url);
+      if (response.ok) return response;
+      if (i < retries - 1) await new Promise((r) => setTimeout(r, delay * (i + 1)));
+    } catch {
+      if (i < retries - 1) await new Promise((r) => setTimeout(r, delay * (i + 1)));
+    }
+  }
+  throw new Error('OSRM request failed after retries');
+}
+
+// Fetch distance matrix from OSRM with Haversine fallback
 async function fetchDistanceMatrix(
   coordinates: Coordinate[]
 ): Promise<{ distances: number[][]; durations: number[][] }> {
-  const coordString = coordinates
-    .map((c) => `${c.longitude},${c.latitude}`)
-    .join(';');
+  try {
+    const coordString = coordinates
+      .map((c) => `${c.longitude},${c.latitude}`)
+      .join(';');
 
-  const response = await fetch(
-    `https://router.project-osrm.org/table/v1/driving/${coordString}?annotations=distance,duration`
-  );
+    const response = await fetchWithRetry(
+      `https://router.project-osrm.org/table/v1/driving/${coordString}?annotations=distance,duration`
+    );
 
-  if (!response.ok) {
-    throw new Error('Failed to fetch distance matrix from OSRM');
+    const data = await response.json();
+
+    if (data.code !== 'Ok') {
+      console.warn('[ROUTE] OSRM table error, using Haversine fallback:', data.code);
+      return buildLocalMatrix(coordinates);
+    }
+
+    return { distances: data.distances, durations: data.durations };
+  } catch (err) {
+    console.warn('[ROUTE] OSRM table failed, using Haversine fallback:', err);
+    return buildLocalMatrix(coordinates);
   }
-
-  const data = await response.json();
-
-  if (data.code !== 'Ok') {
-    throw new Error(`OSRM error: ${data.code}`);
-  }
-
-  return {
-    distances: data.distances,
-    durations: data.durations,
-  };
 }
 
 // Nearest neighbor heuristic for TSP
@@ -147,37 +187,59 @@ function twoOptImprove(
   return route;
 }
 
-// Fetch route polyline from OSRM
+// Build a straight-line polyline fallback
+function buildStraightLineRoute(
+  coordinates: Coordinate[]
+): { distance: number; duration: number; geometry: Coordinate[]; legDurations: number[] } {
+  let totalDist = 0;
+  const legDurations: number[] = [];
+  const AVG_SPEED_MPS = 11;
+  for (let i = 1; i < coordinates.length; i++) {
+    const d = haversineDistance(coordinates[i - 1], coordinates[i]) * 1.3;
+    totalDist += d;
+    legDurations.push(d / AVG_SPEED_MPS);
+  }
+  return {
+    distance: totalDist,
+    duration: totalDist / AVG_SPEED_MPS,
+    geometry: coordinates,
+    legDurations,
+  };
+}
+
+// Fetch route polyline from OSRM with straight-line fallback
 async function fetchRoutePolyline(
   coordinates: Coordinate[]
 ): Promise<{ distance: number; duration: number; geometry: Coordinate[]; legDurations: number[] }> {
-  const coordString = coordinates
-    .map((c) => `${c.longitude},${c.latitude}`)
-    .join(';');
+  try {
+    const coordString = coordinates
+      .map((c) => `${c.longitude},${c.latitude}`)
+      .join(';');
 
-  const response = await fetch(
-    `https://router.project-osrm.org/route/v1/driving/${coordString}?overview=full&geometries=polyline&steps=false`
-  );
+    const response = await fetchWithRetry(
+      `https://router.project-osrm.org/route/v1/driving/${coordString}?overview=full&geometries=polyline&steps=false`
+    );
 
-  if (!response.ok) {
-    throw new Error('Failed to fetch route from OSRM');
+    const data = await response.json();
+
+    if (data.code !== 'Ok' || !data.routes.length) {
+      console.warn('[ROUTE] OSRM route error, using straight-line fallback:', data.code);
+      return buildStraightLineRoute(coordinates);
+    }
+
+    const route = data.routes[0];
+    const legDurations = route.legs.map((leg: { duration: number }) => leg.duration);
+
+    return {
+      distance: route.distance,
+      duration: route.duration,
+      geometry: decodePolyline(route.geometry),
+      legDurations,
+    };
+  } catch (err) {
+    console.warn('[ROUTE] OSRM route failed, using straight-line fallback:', err);
+    return buildStraightLineRoute(coordinates);
   }
-
-  const data = await response.json();
-
-  if (data.code !== 'Ok' || !data.routes.length) {
-    throw new Error(`OSRM route error: ${data.code}`);
-  }
-
-  const route = data.routes[0];
-  const legDurations = route.legs.map((leg: { duration: number }) => leg.duration);
-
-  return {
-    distance: route.distance,
-    duration: route.duration,
-    geometry: decodePolyline(route.geometry),
-    legDurations,
-  };
 }
 
 export async function optimizeRoute(

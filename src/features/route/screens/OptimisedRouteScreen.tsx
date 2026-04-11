@@ -330,7 +330,7 @@ export function OptimisedRouteScreen() {
           </View>
         )}
 
-        {orderedDeliveries.length === 0 ? (
+        {orderedDeliveries.length === 0 && !isOptimizing && activeDeliveryCount === 0 ? (
           <EmptyState
             illustration={<Icon name="check-circle" size={48} color={Colors.delivered} />}
             title="All deliveries completed!"

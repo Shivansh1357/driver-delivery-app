@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
-// MapView removed — causes crash on Android when Google Maps API key is empty
+import MapView, { Marker, Circle } from 'react-native-maps';
 import { StatusBadge } from '../components/StatusBadge';
 import { Icon } from '../../../components/ui/Icon';
 import { useDeliveryStore } from '../../../stores/deliveryStore';
@@ -193,34 +193,74 @@ export function DeliveryDetailScreen() {
           </View>
         </View>
 
-        {/* Address */}
+        {/* Address with inline map */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Delivery Address</Text>
-          <View style={styles.infoCard}>
-            <TouchableOpacity
-              style={styles.infoRow}
-              onPress={() => {
-                const encoded = encodeURIComponent(delivery.address);
-                const url = Platform.select({
-                  ios: `maps:0,0?q=${encoded}`,
-                  android: `geo:0,0?q=${encoded}`,
-                  default: `https://maps.google.com/?q=${encoded}`,
-                });
-                if (url) Linking.openURL(url);
+          <View style={styles.mapCard}>
+            <MapView
+              style={styles.miniMap}
+              initialRegion={{
+                latitude: delivery.latitude,
+                longitude: delivery.longitude,
+                latitudeDelta: 0.006,
+                longitudeDelta: 0.006,
               }}
+              scrollEnabled={false}
+              zoomEnabled={false}
+              rotateEnabled={false}
+              pitchEnabled={false}
+              showsUserLocation={false}
+              showsMyLocationButton={false}
+              showsCompass={false}
+              toolbarEnabled={false}
+              liteMode={Platform.OS === 'android'}
             >
-              <Icon name="map-pin" size={16} color={Colors.primary} />
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.infoText, { color: Colors.primary }]}>{delivery.address}</Text>
-                <Text style={styles.tapHint}>Tap to open in Maps</Text>
+              <Circle
+                center={{ latitude: delivery.latitude, longitude: delivery.longitude }}
+                radius={60}
+                fillColor="rgba(37, 99, 235, 0.08)"
+                strokeColor="rgba(37, 99, 235, 0.2)"
+                strokeWidth={1}
+              />
+              <Marker
+                coordinate={{ latitude: delivery.latitude, longitude: delivery.longitude }}
+                anchor={{ x: 0.5, y: 1 }}
+              >
+                <View style={styles.mapMarker}>
+                  <View style={styles.mapMarkerBubble}>
+                    <Icon name="map-pin" size={16} color={Colors.white} />
+                  </View>
+                  <View style={styles.mapMarkerArrow} />
+                </View>
+              </Marker>
+            </MapView>
+
+            {/* Address overlay */}
+            <View style={styles.addressOverlay}>
+              <View style={styles.addressOverlayRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.addressText} numberOfLines={2}>{delivery.address}</Text>
+                  <Text style={styles.coordsText}>
+                    {delivery.latitude.toFixed(4)}, {delivery.longitude.toFixed(4)}
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  style={styles.navigateBtn}
+                  onPress={() => {
+                    const encoded = encodeURIComponent(delivery.address);
+                    const url = Platform.select({
+                      ios: `maps:0,0?q=${encoded}`,
+                      android: `geo:0,0?q=${encoded}`,
+                      default: `https://maps.google.com/?q=${encoded}`,
+                    });
+                    if (url) Linking.openURL(url);
+                  }}
+                  activeOpacity={0.7}
+                  accessibilityLabel="Open in Maps"
+                >
+                  <Icon name="navigation" size={16} color={Colors.white} />
+                </TouchableOpacity>
               </View>
-              <Icon name="external-link" size={16} color={Colors.textTertiary} />
-            </TouchableOpacity>
-            <View style={styles.infoRow}>
-              <Icon name="compass" size={16} color={Colors.textTertiary} />
-              <Text style={[styles.infoText, { color: Colors.textTertiary }]}>
-                {delivery.latitude.toFixed(4)}, {delivery.longitude.toFixed(4)}
-              </Text>
             </View>
           </View>
         </View>
@@ -468,10 +508,71 @@ const styles = StyleSheet.create({
     fontSize: FontSize.md,
     color: Colors.text,
   },
-  tapHint: {
+  mapCard: {
+    borderRadius: BorderRadius.lg,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+    ...Shadows.md,
+  },
+  miniMap: {
+    height: 180,
+    width: '100%',
+  },
+  mapMarker: {
+    alignItems: 'center',
+  },
+  mapMarkerBubble: {
+    backgroundColor: Colors.primary,
+    borderRadius: 20,
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 3,
+    borderColor: Colors.white,
+    ...Shadows.md,
+  },
+  mapMarkerArrow: {
+    width: 0,
+    height: 0,
+    borderLeftWidth: 6,
+    borderRightWidth: 6,
+    borderTopWidth: 8,
+    borderLeftColor: 'transparent',
+    borderRightColor: 'transparent',
+    borderTopColor: Colors.white,
+    marginTop: -1,
+  },
+  addressOverlay: {
+    backgroundColor: Colors.surface,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
+  },
+  addressOverlayRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+  },
+  addressText: {
+    fontSize: FontSize.md,
+    color: Colors.text,
+    lineHeight: 22,
+  },
+  coordsText: {
     fontSize: FontSize.xs,
     color: Colors.textTertiary,
     marginTop: 2,
+    fontFamily: 'Courier',
+  },
+  navigateBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: Colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...Shadows.md,
   },
   notesEditContainer: {
     backgroundColor: Colors.surface,
